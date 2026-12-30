@@ -71,6 +71,14 @@ export function normalizeHistory(history: History): NormalizedHistory {
   const order = new Map<string, number>();
   committed.forEach((tx, index) => order.set(tx.id, index));
 
+  // Index wide seed transactions once, even when thousands of reads use them.
+  const writePositions = new Map<string, Map<string, number>>();
+  for (const tx of committed) {
+    if (tx.ops.length < 16) continue;
+    const positions = new Map<string, number>();
+    tx.ops.forEach((op,i) => { if (op.type === "write") positions.set(op.key,i); });
+    writePositions.set(tx.id, positions);
+  }
   for (const tx of committed) {
     for (let opIndex = 0; opIndex < tx.ops.length; opIndex += 1) {
       const op = tx.ops[opIndex];
@@ -82,7 +90,8 @@ export function normalizeHistory(history: History): NormalizedHistory {
       if (!writer || (writer.status ?? "committed") !== "committed") {
         throw new HistoryValidationError(`${tx.id} reads ${op.key} from non-committed transaction ${op.from}`);
       }
-      const writeIndex = writer.ops.findIndex((writerOp) => writerOp.type === "write" && writerOp.key === op.key);
+      const positions = writePositions.get(writer.id);
+      const writeIndex = positions ? positions.get(op.key) ?? -1 : writer.ops.findIndex((writerOp) => writerOp.type === "write" && writerOp.key === op.key);
       const write = writer.ops[writeIndex];
       if (!write || write.type !== "write") {
         throw new HistoryValidationError(`${tx.id} reads ${op.key} from ${op.from}, but ${op.from} does not write that key`);

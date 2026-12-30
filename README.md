@@ -41,7 +41,25 @@ Run `npm run bench:strict` after `npm ci`. These are synthetic engine benchmarks
 
 [Reference tests](tests/realtime.test.ts) compare checkpoint reachability to all pairs across 720 small schedules and check orders, verdicts and cycle proofs on 80 seeded histories with irregular overlaps and data dependencies.
 
-**Next limit — a heavily shared key.** Hold the same two groups of 800 fixed. On a local Node 24 run, independent keys used 87 MiB peak process memory, down from 476 MiB at `6626fb8`. When the first group reads one old version and the second overwrites that key, the checker still emits 640,000 read-write edges and used 781 MiB. Measure each case in a fresh process with `npm run bench:strict -- waves` and `npm run bench:strict -- hot`. Timings and memory vary by machine.
+### One key, 36 million read-write constraints
+
+[Follow a version chain](https://taz33m.github.io/isotrace/#versions). In this synthetic history, 6,000 transactions read gate = 0 and the next 6,000 write new versions. Select **Follow next write** to move from T1 → T6001 to T6001 → T6002. Those two facts put T1 before T6002.
+
+A point read links to the first subsequent writer other than itself. Consecutive writers already have write-write edges on the same key, so following that chain reaches every later writer. The checker indexes versions by key and source transaction. It still checks predicate conflicts against the supplied version order, even when a point edge is implicit.
+
+Reports count stored edges. To recover the remaining point constraints, follow same-key `ww` edges from the target of each `rw` edge. Reachability is preserved. A different cycle can be selected, so witness lengths, IDs and evidence-based anomaly labels may change.
+
+| Readers + writers | Former read-write edges | Stored read-write edges |
+|---|---:|---:|
+| 800 + 800 | 640,000 | 800 |
+| 6,000 + 6,000 | 36,000,000 | 6,000 |
+| 25,000 + 25,000 | 625,000,000 | 25,000 |
+
+The former counts are the reader × writer product. At 1,600 transactions, a local Node 24 run of `npm run bench:strict -- hot` dropped from 788 MiB peak process memory at `a96c76f` to 92 MiB. Use `npm run bench:strict -- waves` for the independent-key control. Timings and memory vary by machine.
+
+[Version tests](tests/versions.test.ts) compare graph reachability and verdicts against explicit all-pairs dependencies on 240 seeded histories. They also check self-reads, mixed point and predicate reads, and a strict stale-read failure across two dense groups.
+
+**Remaining limit.** A predicate that matches many distinct rows has no single version chain. The predicate benchmark produces 40,000 row proofs for 200 readers and 200 matching writes. Doubling both still quadruples the number of proofs.
 
 ## Where the checker broke
 
@@ -55,7 +73,7 @@ Run `npm run bench:depth` after `npm ci`. All three synthetic histories contain 
 
 Timings are individual local Node 24 runs. The graph walks now use explicit stacks. Component indexing avoids repeated edge scans, and a priority queue keeps the next eligible transaction in order.
 
-**Scope.** These are sparse histories with explicit read sources and a supplied version order. Many reads of an old version followed by writes to one key can still produce quadratic edge counts. The checker evaluates the supplied history. It cannot establish a database’s isolation guarantee from one passing trace.
+**Scope.** These are sparse histories with explicit read sources and a supplied version order. The checker evaluates the supplied history. It cannot establish a database’s isolation guarantee from one passing trace.
 
 ## Quick Start
 

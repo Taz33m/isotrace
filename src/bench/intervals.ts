@@ -24,3 +24,12 @@ export function intervalHistory(shape: Shape, size: number): History {
   }
   return { name: shape, description: "Synthetic strict interval benchmark", mode: "strict-serializable", transactions };
 }
+
+export function hotHistory(size: number): History {
+  const history = intervalHistory("waves", size);
+  for (const [i, tx] of history.transactions.entries()) {
+    if (i === 0) continue;
+    tx.ops = i <= size / 2 ? [{ type: "read", key: "gate", value: 0, from: "T0" }] : [{ type: "write", key: "gate", value: i }];
+  }
+  return { ...history, name: "Shared key" };
+}

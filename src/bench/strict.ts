@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { analyzeHistory } from "../core/analyzer";
-import { intervalHistory } from "./intervals";
+import { hotHistory, intervalHistory } from "./intervals";
 
 // Run one 1,600-transaction case in a fresh process for peak RSS.
 const single = process.argv[2];
-if (single && !["waves","hot"].includes(single)) throw new Error("Expected waves or hot");
+if (single && !["waves", "hot"].includes(single)) throw new Error("Expected waves or hot");
 console.log("case / non-seed transactions / realtime links / cycle edges / analysis time");
 for (const shape of ["serial", "overlap", "rolling", "stale", "waves", "wave-stale"] as const) {
   if (single && shape !== single) continue;
@@ -49,18 +49,37 @@ for (const shape of ["serial", "overlap", "rolling", "stale", "waves", "wave-sta
 // Hold realtime fixed and vary the number of readers and later writers
 // sharing a key. These are real data dependencies, outside the timeline.
 if (single !== "waves") console.log("hot key / non-seed transactions / rw edges / analysis time");
-for (const size of single === "waves" ? [] : single === "hot" ? [1600] : [200, 400, 800]) {
-  const history = intervalHistory("waves", size);
-  for (const [i, tx] of history.transactions.entries()) {
-    if (i === 0) continue;
-    tx.ops = i <= size / 2 ? [{ type: "read", key: "gate", value: 0, from: "T0" }] : [{ type: "write", key: "gate", value: i }];
-  }
+for (const size of single === "waves" ? [] : single === "hot" ? [1600] : [200, 400, 800, 12000, 50000]) {
+  const history = hotHistory(size);
   const start = performance.now();
   const result = analyzeHistory(history);
   console.log("hot", size, result.kindCounts.rw, Math.round(performance.now() - start), "ms");
   assert.equal(result.realtime?.links, size);
-  assert.equal(result.kindCounts.rw, (size * size) / 4);
+  assert.equal(result.kindCounts.rw, size / 2);
+  assert.equal(result.kindCounts.ww, size / 2);
+  assert.ok(result.edges.every((e) => e.kind !== "rw" || e.to === "T" + (size / 2 + 1)));
   assert.ok(result.ok);
 }
 
 if (single) console.log("Peak process RSS", Math.round(process.resourceUsage().maxRSS / 1024), "MiB");
+
+// Distinct rows share no version chain. Preserve every row-level proof.
+if (!single) {
+  console.log("predicate / non-seed transactions / prw edges / analysis time");
+  for (const size of [100, 200, 400]) {
+    const history = intervalHistory("waves", size);
+    for (const [i, tx] of history.transactions.entries()) {
+      if (i === 0) continue;
+      tx.ops =
+        i <= size / 2
+          ? [{ type: "predicate-read", table: "items", predicate: { column: "active", op: "=", value: true }, returnedRows: [] }]
+          : [{ type: "write", key: "items/" + i + "/active", value: true, table: "items", rowId: i, fields: { active: true } }];
+    }
+    const start = performance.now();
+    const result = analyzeHistory(history);
+    console.log("predicate", size, result.kindCounts.prw, Math.round(performance.now() - start), "ms");
+    assert.equal(result.kindCounts.prw, (size * size) / 4);
+    assert.ok(result.edges.every((e) => e.kind !== "prw" || e.predicateProof));
+    assert.ok(result.ok);
+  }
+}

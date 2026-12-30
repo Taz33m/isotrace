@@ -157,7 +157,9 @@ function buildEdges(transactions: Transaction[], versions: Map<string, VersionWr
     analysisNotes.push(note);
   }
 
+  const ranks = new Map<string, Map<string, number>>();
   for (const [key, writers] of versions) {
+    if (writers.length > 1) ranks.set(key, new Map(writers.map((w, i) => [w.tx.id, i])));
     for (let index = 1; index < writers.length; index += 1) {
       const previous = writers[index - 1];
       const next = writers[index];
@@ -172,13 +174,18 @@ function buildEdges(transactions: Transaction[], versions: Map<string, VersionWr
     }
   }
 
+  let reduced = false;
   for (const tx of transactions) {
     for (const op of tx.ops) {
       if (op.type !== "read") continue;
-      addReadDependencies(tx, op, versions, add);
+      const source = ranks.get(op.key)?.get(op.from) ?? 0;
+      const writers = versions.get(op.key)!;
+      if (writers.length > source + 2) reduced = true;
+      addReadDependencies(tx, op, writers, source, add);
     }
   }
-  addPredicateReadDependencies(transactions, edges, add, addNote);
+  if (reduced) addNote("Point reads link to the next distinct writer. Follow write-write edges on the same key for later versions. Counts include explicit edges only.");
+  addPredicateReadDependencies(transactions, ranks, add, addNote);
 
   return edges;
 }
@@ -195,12 +202,10 @@ function requireStrictTimestamps(transactions: Transaction[]): void {
 function addReadDependencies(
   reader: Transaction,
   op: ReadOp,
-  versions: Map<string, VersionWrite[]>,
+  keyVersions: VersionWrite[],
+  readFromIndex: number,
   add: (edge: Omit<DependencyEdge, "id">) => void,
 ): void {
-  const keyVersions = versions.get(op.key) ?? [];
-  const readFromIndex = keyVersions.findIndex((version) => version.tx.id === op.from);
-
   if (op.from !== reader.id) {
     add({
       from: op.from,
@@ -212,7 +217,8 @@ function addReadDependencies(
     });
   }
 
-  if (readFromIndex < 0) return;
+  // Adjacent ww edges carry this ordering to every later writer.
+  // Skip the reader's own write, which cannot be a dependency on itself.
   for (let index = readFromIndex + 1; index < keyVersions.length; index += 1) {
     const later = keyVersions[index];
     if (later.tx.id === reader.id) continue;
@@ -224,12 +230,13 @@ function addReadDependencies(
       value: later.op.value,
       reason: `${reader.id} read ${op.key} from ${op.from}. That version precedes ${later.tx.id}’s write of ${formatJsonValue(later.op.value)}, so ${reader.id} must come first in any serial order.`,
     });
+    break;
   }
 }
 
 function addPredicateReadDependencies(
   transactions: Transaction[],
-  currentEdges: DependencyEdge[],
+  ranks: Map<string, Map<string, number>>,
   add: (edge: Omit<DependencyEdge, "id">) => void,
   addNote: (note: string) => void,
 ): void {
@@ -245,7 +252,7 @@ function addPredicateReadDependencies(
           const afterMatches = afterPredicateMembership(write, op, addNote);
           if (afterMatches === "unknown") continue;
           if (beforeMatches === afterMatches) continue;
-          if (hasEquivalentPointRw(currentEdges, reader.id, writer.id, write)) continue;
+          if (hasEquivalentPointRw(ranks, reader, writer, write)) continue;
           const rowKey = relationalRowKey(write.table, write.rowId);
           const mutation = edgeMutation(write, beforeMatches, afterMatches);
           const predicateProof = buildPredicateProof(write, op, beforeMatches, afterMatches, mutation);
@@ -281,9 +288,18 @@ function returnedRowFor(op: PredicateReadOp, rowId: WriteOp["rowId"]): Predicate
   return op.returnedRows.find((row) => predicateRowIdentity(row.id) === predicateRowIdentity(rowId ?? null)) ?? null;
 }
 
-function hasEquivalentPointRw(edges: DependencyEdge[], readerId: string, writerId: string, write: WriteOp): boolean {
-  const rowKey = relationalRowKey(write.table ?? "", write.rowId ?? null);
-  return edges.some((edge) => edge.kind === "rw" && edge.from === readerId && edge.to === writerId && edge.key?.startsWith(`${rowKey}/`));
+// A point dependency may be implicit through a chain of later versions.
+function hasEquivalentPointRw(
+  ranks: Map<string, Map<string, number>>, reader: Transaction, writer: Transaction, write: WriteOp,
+): boolean {
+  const prefix = relationalRowKey(write.table ?? "", write.rowId ?? null) + "/";
+  return reader.ops.some(op => {
+    if (op.type !== "read" || !op.key.startsWith(prefix)) return false;
+    const index = ranks.get(op.key);
+    const target = index?.get(writer.id);
+    const source = index?.get(op.from);
+    return target !== undefined && source !== undefined && target > source;
+  });
 }
 
 function isRelationalWrite(op: WriteOp): op is WriteOp & { table: string; rowId: JsonValue } {

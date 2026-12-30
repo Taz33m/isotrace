@@ -1,4 +1,4 @@
-import { intervalHistory } from "./bench/intervals";
+import { hotHistory, intervalHistory } from "./bench/intervals";
 import { Activity, AlertTriangle, CheckCircle2, Code2, GitBranch, Play, TerminalSquare } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { analyzeHistory, edgeKindLabel } from "./core/analyzer";
@@ -28,13 +28,15 @@ const edgeColors: Record<EdgeKind, string> = {
 
 export default function App() {
   const [selectedSlug, setSelectedSlug] = useState(
-    location.hash === "#barrier"
-      ? "__barrier__"
-      : location.hash === "#strict"
-        ? "__strict__"
-        : location.hash === "#chain"
-          ? "__chain__"
-          : fixtureCatalog[0].slug,
+    location.hash === "#versions"
+      ? "__versions__"
+      : location.hash === "#barrier"
+        ? "__barrier__"
+        : location.hash === "#strict"
+          ? "__strict__"
+          : location.hash === "#chain"
+            ? "__chain__"
+            : fixtureCatalog[0].slug,
   );
   const [sampleHistory, setSampleHistory] = useState<History | null>(() =>
     selectedSlug === "__chain__" ? sparseHistory("stale") : null,
@@ -43,11 +45,12 @@ export default function App() {
   const [customText, setCustomText] = useState(() => JSON.stringify(fixtureCatalog[0].history, null, 2));
   const [customError, setCustomError] = useState<string | null>(null);
   const selectedFixture = fixtureCatalog.find((entry) => entry.slug === selectedSlug) ?? fixtureCatalog[0];
+  const hot = selectedSlug === "__versions__";
   const barrier = selectedSlug === "__barrier__";
   const realtime = selectedSlug === "__strict__" || barrier;
   const strictExample = useMemo(
-    () => (realtime ? intervalHistory(barrier ? "wave-stale" : "stale", 12000) : null),
-    [realtime, barrier],
+    () => (hot ? hotHistory(12000) : realtime ? intervalHistory(barrier ? "wave-stale" : "stale", 12000) : null),
+    [realtime, barrier, hot],
   );
   const selected = strictExample
     ? { slug: "__strict__", title: "Realtime order", history: strictExample }
@@ -142,6 +145,18 @@ export default function App() {
             }}
           >
             <span>Two waves</span>
+            <small>12,001 tx</small>
+          </button>
+          <button
+            className={hot ? "scenarioButton active" : "scenarioButton"}
+            type="button"
+            onClick={() => {
+              setSelectedSlug("__versions__");
+              setStrictMode(true);
+              setCustomError(null);
+            }}
+          >
+            <span>Shared key</span>
             <small>12,001 tx</small>
           </button>
           {fixtureCatalog.map((entry) => (
@@ -251,7 +266,7 @@ export default function App() {
           <div className="commandBox">
             <TerminalSquare size={17} />
             <code>
-              {realtime
+              {realtime || hot
                 ? "npm run bench:strict"
                 : sample
                   ? "npm run bench:depth"
@@ -268,6 +283,7 @@ export default function App() {
             result={result}
             loadChain={loadChain}
             sample={sample}
+            hot={hot}
             compareTime={realtime ? setStrictMode : undefined}
           />
         ) : (
@@ -872,16 +888,18 @@ function TraceReader({
   loadChain,
   sample,
   compareTime,
+  hot,
 }: {
+  hot: boolean;
   compareTime?: (strict: boolean) => void;
   result: AnalysisResult;
   loadChain: (shape: "current" | "stale") => void;
   sample: boolean;
 }) {
   const { history, edges, cycles, orderWitness } = result;
-  const [view, setView] = useState(cycles.length ? "cycle" : "order");
+  const [view, setView] = useState(hot ? "edges" : cycles.length ? "cycle" : "order");
   const [cycleIndex, setCycleIndex] = useState(0);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(hot ? edges.findIndex((e) => e.kind === "rw" && e.from === "T1") : 0);
   const [query, setQuery] = useState("");
   const cycle = cycles[cycleIndex];
   const order = orderWitness?.transactions ?? [];
@@ -894,6 +912,10 @@ function TraceReader({
   const list = view === "cycle" ? cycle.edges : matches;
   const count = view === "order" ? order.length : list.length;
   const edge = view === "order" ? null : (list[offset] ?? null);
+  const nextWrite =
+    edge && (edge.kind === "rw" || edge.kind === "ww")
+      ? edges.findIndex((e) => e.kind === "ww" && e.key === edge.key && e.from === edge.to)
+      : -1;
   const ids = edge ? [edge.from, edge.to] : view === "order" ? order.slice(offset, offset + 8) : [];
   const transactions = ids.flatMap((id) => byId.get(id) ?? []);
   function changeView(next: string) {
@@ -956,6 +978,12 @@ function TraceReader({
               : "Reading 0 puts T12000 before T1. The other 11,999 links require T1 to come first."}
           </p>
         </>
+      )}
+      {hot && (
+        <p>
+          6,000 readers see gate = 0. Then 6,000 writers replace it. Each reader must precede T6001, the first writer. Follow the
+          next write to see why that also puts the reader before T6002.
+        </p>
       )}
       {result.realtime && <RealtimeInspector result={result} />}
       <div className="readerStats">
@@ -1039,6 +1067,19 @@ function TraceReader({
             onChange={(e) => setOffset(Number(e.target.value))}
           />
           {edge && <SelectedEdge edge={edge} />}
+          {nextWrite >= 0 && (
+            <div className="readerControls">
+              <button
+                onClick={() => {
+                  setQuery("");
+                  setView("edges");
+                  setOffset(nextWrite);
+                }}
+              >
+                Follow next write → {edges[nextWrite].to}
+              </button>
+            </div>
+          )}
           <HistoryTable history={{ ...history, transactions }} orderPositions={positions} selectedEdge={edge} />
         </>
       )}

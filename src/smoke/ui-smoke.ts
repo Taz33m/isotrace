@@ -364,6 +364,11 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByRole("button", {name:"Ignore realtime"}).click();
   await page.getByTestId("time-result").filter({hasText:"A serial order exists"}).waitFor();
 
+  await page.getByRole("button",{name:/Shared key/}).click();
+  await page.getByTestId("selected-edge").filter({hasText:"T1 -> T6001"}).waitFor();
+  await page.getByRole("button",{name:/Follow next write/}).click();
+  await page.getByTestId("selected-edge").filter({hasText:"T6001 -> T6002"}).waitFor();
+
   const validHistory = {
     name: "ui_smoke_custom",
     description: "valid custom import for the smoke harness",
