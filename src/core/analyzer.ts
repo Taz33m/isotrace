@@ -1,3 +1,4 @@
+import { addRealtimeEdges } from "./realtime";
 import type {
   AnalysisResult,
   CycleWitness,
@@ -172,23 +173,8 @@ function buildEdges(transactions: Transaction[], versions: Map<string, VersionWr
   addPredicateReadDependencies(transactions, edges, add, addNote);
 
   if (mode === "strict-serializable") {
-    for (const before of transactions) {
-      if (before.id === "T0") continue;
-      for (const after of transactions) {
-        if (before.id === after.id || after.id === "T0") continue;
-        const beforeCommit = before.commit;
-        const afterBegin = after.begin;
-        if (typeof beforeCommit !== "number" || typeof afterBegin !== "number") continue;
-        if (beforeCommit <= afterBegin) {
-          add({
-            from: before.id,
-            to: after.id,
-            kind: "rt",
-            reason: `${before.id} committed at ${beforeCommit} before ${after.id} began at ${afterBegin}.`,
-          });
-        }
-      }
-    }
+    const implied = addRealtimeEdges(transactions, add);
+    if (implied) addNote(`Realtime graph omits ${implied} pairs implied by paths through other transactions. Counts include direct edges only.`);
   }
 
   return edges.sort(compareEdges);
@@ -233,7 +219,7 @@ function addReadDependencies(
       kind: "rw",
       key: op.key,
       value: later.op.value,
-      reason: `${reader.id} read ${op.key} from ${op.from}, before ${later.tx.id} later wrote ${formatJsonValue(later.op.value)} to ${op.key}.`,
+      reason: `${reader.id} read ${op.key} from ${op.from}. That version precedes ${later.tx.id}’s write of ${formatJsonValue(later.op.value)}, so ${reader.id} must come first in any serial order.`,
     });
   }
 }

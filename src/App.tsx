@@ -1,3 +1,4 @@
+import { intervalHistory } from "./bench/intervals";
 import { Activity, AlertTriangle, CheckCircle2, Code2, GitBranch, Play, TerminalSquare } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { analyzeHistory, edgeKindLabel } from "./core/analyzer";
@@ -26,7 +27,9 @@ const edgeColors: Record<EdgeKind, string> = {
 };
 
 export default function App() {
-  const [selectedSlug, setSelectedSlug] = useState(location.hash === "#chain" ? "__chain__" : fixtureCatalog[0].slug);
+  const [selectedSlug, setSelectedSlug] = useState(
+    location.hash === "#strict" ? "__strict__" : location.hash === "#chain" ? "__chain__" : fixtureCatalog[0].slug,
+  );
   const [sampleHistory, setSampleHistory] = useState<History | null>(() =>
     selectedSlug === "__chain__" ? sparseHistory("stale") : null,
   );
@@ -34,8 +37,11 @@ export default function App() {
   const [customText, setCustomText] = useState(() => JSON.stringify(fixtureCatalog[0].history, null, 2));
   const [customError, setCustomError] = useState<string | null>(null);
   const selectedFixture = fixtureCatalog.find((entry) => entry.slug === selectedSlug) ?? fixtureCatalog[0];
-  const selected =
-    selectedSlug === "__chain__" && sampleHistory
+  const realtime = selectedSlug === "__strict__";
+  const strictExample = useMemo(() => (realtime ? intervalHistory("stale", 12000) : null), [realtime]);
+  const selected = strictExample
+    ? { slug: "__strict__", title: "Realtime order", history: strictExample }
+    : selectedSlug === "__chain__" && sampleHistory
       ? { slug: "__chain__", title: "One stale read", history: sampleHistory }
       : selectedSlug === "__custom__" && customHistory
         ? { slug: "__custom__", title: "Custom JSON", history: customHistory }
@@ -102,6 +108,18 @@ export default function App() {
             onClick={() => loadChain("stale")}
           >
             <span>One stale read</span>
+            <small>12,001 tx</small>
+          </button>
+          <button
+            className={realtime ? "scenarioButton active" : "scenarioButton"}
+            type="button"
+            onClick={() => {
+              setSelectedSlug("__strict__");
+              setStrictMode(true);
+              setCustomError(null);
+            }}
+          >
+            <span>Realtime order</span>
             <small>12,001 tx</small>
           </button>
           {fixtureCatalog.map((entry) => (
@@ -211,11 +229,13 @@ export default function App() {
           <div className="commandBox">
             <TerminalSquare size={17} />
             <code>
-              {sample
-                ? "npm run bench:depth"
-                : selected.slug === "__custom__"
-                  ? "browser custom JSON"
-                  : `npm run analyze -- fixtures/${selected.slug}.json${strictMode ? " --strict" : ""}`}
+              {realtime
+                ? "npm run bench:strict"
+                : sample
+                  ? "npm run bench:depth"
+                  : selected.slug === "__custom__"
+                    ? "browser custom JSON"
+                    : `npm run analyze -- fixtures/${selected.slug}.json${strictMode ? " --strict" : ""}`}
             </code>
           </div>
         </aside>
@@ -226,6 +246,7 @@ export default function App() {
             result={result}
             loadChain={loadChain}
             sample={sample}
+            compareTime={realtime ? setStrictMode : undefined}
           />
         ) : (
           <section className="mainGrid">
@@ -828,7 +849,9 @@ function TraceReader({
   result,
   loadChain,
   sample,
+  compareTime,
 }: {
+  compareTime?: (strict: boolean) => void;
   result: AnalysisResult;
   loadChain: (shape: "current" | "stale") => void;
   sample: boolean;
@@ -857,7 +880,35 @@ function TraceReader({
   }
   return (
     <section className="panel reader">
-      <h2>{sample ? "One stale read" : history.name}</h2>
+      {compareTime && (
+        <>
+          <h2>Can T12000 run before T1?</h2>
+          <p>
+            T1 writes gate = 1. Much later, T12000 reads the original 0 from T0. Keep the operations fixed and change the ordering
+            rule.
+          </p>
+          <div className="readerControls" role="group" aria-label="Ordering rule">
+            <button aria-pressed={result.mode === "serializable"} onClick={() => compareTime(false)}>
+              Ignore realtime
+            </button>
+            <button aria-pressed={result.mode === "strict-serializable"} onClick={() => compareTime(true)}>
+              Enforce realtime
+            </button>
+          </div>
+          <p data-testid="time-result">
+            {result.ok
+              ? "A serial order exists. T12000 can read 0 if it runs before T1."
+              : "T1 finished before T12000 started. The stale read forces the reverse order and closes a cycle."}
+          </p>
+          {!result.ok && (
+            <p>
+              <strong>{result.kindCounts.rt.toLocaleString("en-US")} direct realtime edges</strong> enforce all{" "}
+              {((12000 * 11999) / 2).toLocaleString("en-US")} ordered pairs.
+            </p>
+          )}
+        </>
+      )}
+      {!compareTime && <h2>{sample ? "One stale read" : history.name}</h2>}
       {sample && (
         <>
           <p>

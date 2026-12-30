@@ -13,6 +13,26 @@ T1 changes a gate from 0 to 1. Each transaction passes its output to the next. A
 
 Switch between the two reads, step through the cycle, or filter **All dependencies** by transaction ID, edge ID, key or kind. For your own history, paste JSON into **Custom History** and choose **Analyze JSON**. Analysis runs in your browser.
 
+## When the clock changes the verdict
+
+[Compare the same history with and without realtime ordering](https://taz33m.github.io/isotrace/#strict). T1 writes 1. T12000 reads the initial 0. With no intervening data dependencies, a serial order can place the reader first. Strict serializability rules that out because T1 already finished when T12000 began.
+
+The checker uses `commit(A) <= begin(B)` and excludes the initial seed and aborted transactions. It retains A → B only when no third transaction can establish A → C → B. Reachability preserves the order constraints even when data dependencies are added. Reports count **direct realtime edges**. A cycle may now include intermediate transactions, so its path, edge IDs and length can change.
+
+Run `npm run bench:strict` for five synthetic workloads. The table counts realtime edges only. Sizes exclude T0.
+
+| 800 transactions | All pairs at `34ad9e2` | Direct edges |
+|---|---:|---:|
+| Sequential | 319,600 | 799 |
+| Sequential with one stale read | 319,600 | 799 |
+| Rolling overlap, width 8 | 314,028 | 6,308 |
+| All concurrent | 0 | 0 |
+| Two consecutive groups of 400 concurrent transactions | 160,000 | 160,000 |
+
+At 12,000 sequential transactions, 11,999 edges enforce 71,994,000 pairs. The stale-read case checks the complete 12,000-edge cycle. An independent [exhaustive test](tests/realtime.test.ts) compares reachability, direct edges and strict verdicts with all pairs across 720 schedules with commits at 1 through 5 and integral starts from 0 through each commit.
+
+**Remaining limit.** Building the realtime edges takes O(n log n + r) for r direct edges. Two consecutive groups still require every cross-group pair. Doubling both groups quadruples the output. This bound covers realtime edge generation alone, before sorting and analyzing the combined graph.
+
 ## Where the checker broke
 
 Run `npm run bench:depth` after `npm ci`. All three synthetic histories contain 12,001 transactions. The benchmark measures analysis after generation and checks the result, including closure of the full cycle and the conflicting gate read.
@@ -25,7 +45,7 @@ Run `npm run bench:depth` after `npm ci`. All three synthetic histories contain 
 
 Timings are individual local Node 24 runs. The graph walks now use explicit stacks. Component indexing avoids repeated edge scans, and a priority queue keeps the next eligible transaction in order.
 
-**Scope.** These are sparse histories with explicit read sources and a supplied version order. Many writes to one key or strict realtime constraints can still produce quadratic edge counts. The checker evaluates the supplied history. It cannot establish a database’s isolation guarantee from one passing trace.
+**Scope.** These are sparse histories with explicit read sources and a supplied version order. Many reads of an old version followed by writes to one key or strict realtime constraints can still produce quadratic edge counts. The checker evaluates the supplied history. It cannot establish a database’s isolation guarantee from one passing trace.
 
 ## Quick Start
 

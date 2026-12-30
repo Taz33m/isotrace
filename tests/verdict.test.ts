@@ -150,8 +150,8 @@ describe("semantic isolation verdicts", () => {
     const result = analyzeHistory(writeSkewDoctors as History);
     expectProofEdgesMatchGraph(result);
     expect(result.verdict.evidence.proofEdges.map((proofEdge) => proofEdge.summary)).toEqual([
-      "source fact: T1 read doctor/bob_on_call before T2's later write; target fact: T2 wrote doctor/bob_on_call=false",
-      "source fact: T2 read doctor/alice_on_call before T1's later write; target fact: T1 wrote doctor/alice_on_call=false",
+      "source fact: T1 read doctor/bob_on_call at a version preceding T2's write; target fact: T2 wrote doctor/bob_on_call=false",
+      "source fact: T2 read doctor/alice_on_call at a version preceding T1's write; target fact: T1 wrote doctor/alice_on_call=false",
     ]);
   });
 
@@ -160,7 +160,7 @@ describe("semantic isolation verdicts", () => {
     expectProofEdgesMatchGraph(result);
     expect(result.verdict.evidence.proofEdges.map((proofEdge) => proofEdge.summary)).toEqual([
       "source fact: T1 committed before T2 began; target fact: T2 must be ordered after T1 by realtime",
-      "source fact: T2 read flag/ready before T1's later write; target fact: T1 wrote flag/ready=true",
+      "source fact: T2 read flag/ready at a version preceding T1's write; target fact: T1 wrote flag/ready=true",
     ]);
   });
 
@@ -222,8 +222,8 @@ describe("semantic isolation verdicts", () => {
       cwd: process.cwd(),
       encoding: "utf8",
     });
-    expect(output).toContain("facts: source fact: T2 read doctor/alice_on_call before T1's later write; target fact: T1 wrote doctor/alice_on_call=false");
-    expect(output).toContain("facts: source fact: T1 read doctor/bob_on_call before T2's later write; target fact: T2 wrote doctor/bob_on_call=false");
+    expect(output).toContain("facts: source fact: T2 read doctor/alice_on_call at a version preceding T1's write; target fact: T1 wrote doctor/alice_on_call=false");
+    expect(output).toContain("facts: source fact: T1 read doctor/bob_on_call at a version preceding T2's write; target fact: T2 wrote doctor/bob_on_call=false");
   });
 
   it("prints anomaly label and implicated transactions in CLI output", () => {
@@ -285,7 +285,7 @@ describe("edge fact formatting", () => {
         value: 2,
         reason: "fixture",
       }),
-    ).toBe("source fact: T1 read x before T2's later write; target fact: T2 wrote x=2");
+    ).toBe("source fact: T1 read x at a version preceding T2's write; target fact: T2 wrote x=2");
     expect(
       formatEdgeFacts({
         id: "e4",

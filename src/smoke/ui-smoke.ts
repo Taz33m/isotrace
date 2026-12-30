@@ -260,7 +260,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByTestId("verdict-panel").filter({ hasText: "Write skew" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "write-skew" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "T1, T2" }).waitFor({ state: "visible" });
-  await page.getByTestId("verdict-panel").filter({ hasText: "T1 read doctor/bob_on_call before T2's later write" }).waitFor({ state: "visible" });
+  await page.getByTestId("verdict-panel").filter({ hasText: "T1 read doctor/bob_on_call at a version preceding T2's write" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "T2 wrote doctor/bob_on_call=false" }).waitFor({ state: "visible" });
   const firstVerdictEdge = page.locator("[data-testid^='verdict-edge-']").first();
   await firstVerdictEdge.waitFor({ state: "visible" });
@@ -338,6 +338,15 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByRole("button", { name: "All dependencies" }).click();
   await page.getByLabel("Filter dependencies").fill("missing-key");
   await page.getByText("No matches", { exact: true }).waitFor();
+
+  await page.getByRole("button", { name: /Realtime order/ }).click();
+  await page.getByText("11,999 direct realtime edges").waitFor();
+  await page.getByRole("button", { name: "Jump to anti-dependency" }).click();
+  await page.getByTestId("selected-edge").filter({ hasText: "T12000 -> T1" }).waitFor();
+  await page.getByRole("button", { name: "Ignore realtime" }).click();
+  await page.getByTestId("time-result").filter({ hasText: "A serial order exists" }).waitFor();
+  await page.getByRole("button", { name: "Enforce realtime" }).click();
+  await page.getByTestId("time-result").filter({ hasText: "closes a cycle" }).waitFor();
 
   const validHistory = {
     name: "ui_smoke_custom",

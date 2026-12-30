@@ -29,7 +29,7 @@ export function buildProofEdgeFact(edge: DependencyEdge): ProofEdgeFact {
   if (edge.kind === "rw") {
     return withSummary({
       ...base,
-      sourceFact: `${edge.from} read ${key} before ${edge.to}'s later write`,
+      sourceFact: `${edge.from} read ${key} at a version preceding ${edge.to}'s write`,
       targetFact: `${edge.to} wrote ${formatKeyValue(key, edge)}`,
     });
   }
