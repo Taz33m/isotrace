@@ -1,4 +1,4 @@
-import { hotHistory, intervalHistory } from "./bench/intervals";
+import { predicateHistory, hotHistory, intervalHistory } from "./bench/intervals";
 import { Activity, AlertTriangle, CheckCircle2, Code2, GitBranch, Play, TerminalSquare } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { analyzeHistory, edgeKindLabel } from "./core/analyzer";
@@ -28,15 +28,17 @@ const edgeColors: Record<EdgeKind, string> = {
 
 export default function App() {
   const [selectedSlug, setSelectedSlug] = useState(
-    location.hash === "#versions"
-      ? "__versions__"
-      : location.hash === "#barrier"
-        ? "__barrier__"
-        : location.hash === "#strict"
-          ? "__strict__"
-          : location.hash === "#chain"
-            ? "__chain__"
-            : fixtureCatalog[0].slug,
+    location.hash === "#predicates"
+      ? "__predicates__"
+      : location.hash === "#versions"
+        ? "__versions__"
+        : location.hash === "#barrier"
+          ? "__barrier__"
+          : location.hash === "#strict"
+            ? "__strict__"
+            : location.hash === "#chain"
+              ? "__chain__"
+              : fixtureCatalog[0].slug,
   );
   const [sampleHistory, setSampleHistory] = useState<History | null>(() =>
     selectedSlug === "__chain__" ? sparseHistory("stale") : null,
@@ -45,12 +47,20 @@ export default function App() {
   const [customText, setCustomText] = useState(() => JSON.stringify(fixtureCatalog[0].history, null, 2));
   const [customError, setCustomError] = useState<string | null>(null);
   const selectedFixture = fixtureCatalog.find((entry) => entry.slug === selectedSlug) ?? fixtureCatalog[0];
+  const predicates = selectedSlug === "__predicates__";
   const hot = selectedSlug === "__versions__";
   const barrier = selectedSlug === "__barrier__";
   const realtime = selectedSlug === "__strict__" || barrier;
   const strictExample = useMemo(
-    () => (hot ? hotHistory(12000) : realtime ? intervalHistory(barrier ? "wave-stale" : "stale", 12000) : null),
-    [realtime, barrier, hot],
+    () =>
+      predicates
+        ? predicateHistory(12000)
+        : hot
+          ? hotHistory(12000)
+          : realtime
+            ? intervalHistory(barrier ? "wave-stale" : "stale", 12000)
+            : null,
+    [realtime, barrier, hot, predicates],
   );
   const selected = strictExample
     ? { slug: "__strict__", title: "Realtime order", history: strictExample }
@@ -70,7 +80,8 @@ export default function App() {
       }),
     [selected.history, strictMode],
   );
-  const large = !!result.predicateGroups || !!result.realtime || selected.history.transactions.length > 16 || result.edges.length > 48;
+  const large =
+    !!result.predicateGroups || !!result.realtime || selected.history.transactions.length > 16 || result.edges.length > 48;
   const [revision, setRevision] = useState(0);
   const sample = selectedSlug === "__chain__";
   function loadChain(shape: "current" | "stale") {
@@ -157,6 +168,18 @@ export default function App() {
             }}
           >
             <span>Shared key</span>
+            <small>12,001 tx</small>
+          </button>
+          <button
+            type="button"
+            className={predicates ? "scenarioButton active" : "scenarioButton"}
+            onClick={() => {
+              setSelectedSlug("__predicates__");
+              setStrictMode(true);
+              setCustomError(null);
+            }}
+          >
+            <span>Shared predicate</span>
             <small>12,001 tx</small>
           </button>
           {fixtureCatalog.map((entry) => (
@@ -266,7 +289,7 @@ export default function App() {
           <div className="commandBox">
             <TerminalSquare size={17} />
             <code>
-              {realtime || hot
+              {realtime || hot || predicates
                 ? "npm run bench:strict"
                 : sample
                   ? "npm run bench:depth"
@@ -897,7 +920,7 @@ function TraceReader({
   sample: boolean;
 }) {
   const { history, edges, cycles, orderWitness } = result;
-  const [view, setView] = useState(hot ? "edges" : cycles.length ? "cycle" : "order");
+  const [view, setView] = useState(cycles.length ? "cycle" : hot || (result.predicateGroups && edges.length) ? "edges" : "order");
   const [cycleIndex, setCycleIndex] = useState(0);
   const [offset, setOffset] = useState(hot ? edges.findIndex((e) => e.kind === "rw" && e.from === "T1") : 0);
   const [query, setQuery] = useState("");
@@ -906,17 +929,25 @@ function TraceReader({
   const byId = useMemo(() => new Map(history.transactions.map((tx) => [tx.id, tx])), [history]);
   const positions = useMemo(() => orderPositionMap(result), [result]);
   const groups = useMemo(() => {
-    const readers = new Map<string,string[]>();
-    for (const group of result.predicateGroups ?? []) for (const id of group) readers.set(id,group);
+    const readers = new Map<string, string[]>();
+    for (const group of result.predicateGroups ?? []) for (const id of group) readers.set(id, group);
     return readers;
-  },[result]);
+  }, [result]);
   const shared = groups.get(query.trim());
   const matches = useMemo(
-    () => edges.filter((e) => !query || [e.from,e.to,e.key,e.kind,e.id].includes(query.trim()) ||
-      (shared && e.kind==="prw" && e.from===shared[0])),
-    [edges,query,shared],
+    () =>
+      edges.filter(
+        (e) =>
+          !query ||
+          [e.from, e.to, e.key, e.kind, e.id].includes(query.trim()) ||
+          (shared && e.kind === "prw" && e.from === shared[0]),
+      ),
+    [edges, query, shared],
   );
-  const sharedPairs = useMemo(()=>edges.reduce((total,e)=>e.kind==="prw" ? total + (groups.get(e.from)?.length ?? 1) : total,0),[groups,edges]);
+  const sharedPairs = useMemo(
+    () => edges.reduce((total, e) => (e.kind === "prw" ? total + (groups.get(e.from)?.length ?? 1) : total), 0),
+    [groups, edges],
+  );
   const list = view === "cycle" ? cycle.edges : matches;
   const count = view === "order" ? order.length : list.length;
   const edge = view === "order" ? null : (list[offset] ?? null);
@@ -993,11 +1024,20 @@ function TraceReader({
           next write to see why that also puts the reader before T6002.
         </p>
       )}
-      {result.predicateGroups && <div className="timeline">
-        <strong>{sharedPairs.toLocaleString("en-US")} predicate conflicts · {result.kindCounts.prw.toLocaleString("en-US")} stored proofs</strong>
-        <p>Readers with identical results share row evidence. Filter explicit edges by reader ID to find its proof.</p>
-        {view==="edges" && shared && <p role="status">{shared[0]} represents {shared.length.toLocaleString("en-US")} readers including {query.trim()}.</p>}
-      </div>}
+      {result.predicateGroups && (
+        <div className="timeline">
+          <strong>
+            {sharedPairs.toLocaleString("en-US")} predicate conflicts · {result.kindCounts.prw.toLocaleString("en-US")} stored
+            proofs
+          </strong>
+          <p>Readers with identical results share row evidence. Filter explicit edges by reader ID to find its proof.</p>
+          {view === "edges" && shared && (
+            <p role="status">
+              {shared[0]} represents {shared.length.toLocaleString("en-US")} readers including {query.trim()}.
+            </p>
+          )}
+        </div>
+      )}
       {result.realtime && <RealtimeInspector result={result} />}
       <div className="readerStats">
         {result.nodes.length.toLocaleString("en-US")} committed · {edges.length.toLocaleString("en-US")}{" "}

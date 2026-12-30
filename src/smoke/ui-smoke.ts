@@ -369,6 +369,14 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByRole("button",{name:/Follow next write/}).click();
   await page.getByTestId("selected-edge").filter({hasText:"T6001 -> T6002"}).waitFor();
 
+  await page.getByRole("button",{name:/Shared predicate/}).click();
+  await page.getByText("36,000,000 predicate conflicts · 6,000 stored proofs").waitFor();
+  await page.getByLabel("Filter dependencies").fill("T5999");
+  await page.getByText("T1 represents 6,000 readers including T5999.").waitFor();
+  await page.getByTestId("selected-edge").filter({hasText:"Predicate row evidence"}).waitFor();
+  await page.getByRole("button",{name:"Serial order"}).click();
+  await page.getByTestId("history-row-T1").waitFor();
+
   const validHistory = {
     name: "ui_smoke_custom",
     description: "valid custom import for the smoke harness",
