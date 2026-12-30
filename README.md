@@ -29,7 +29,7 @@ This takes O(n log n) time and O(n) space for realtime constraints. The checker 
 
 ### Reproduce the benchmarks
 
-Run `npm run bench:strict` after `npm ci`. These are synthetic engine benchmarks. Sizes exclude T0. The CLI still limits imported files to 512 KiB.
+Run `npm run bench:strict` after `npm ci`. These are synthetic engine benchmarks. Sizes exclude T0. The CLI defaults to 512 KiB. For trusted files up to 32 MiB, run `npm run analyze -- history.json --large --summary`. Dense graphs can require far more memory than the input file.
 
 | History | Realtime pairs | Stored realtime links |
 |---|---:|---:|
@@ -59,7 +59,21 @@ The former counts are the reader × writer product. At 1,600 transactions, a loc
 
 [Version tests](tests/versions.test.ts) compare graph reachability and verdicts against explicit all-pairs dependencies on 240 seeded histories. They also check self-reads, mixed point and predicate reads, and a strict stale-read failure across two dense groups.
 
-**Remaining limit.** A predicate that matches many distinct rows has no single version chain. The predicate benchmark produces 40,000 row proofs for 200 readers and 200 matching writes. Doubling both still quadruples the number of proofs.
+### Many readers, one predicate
+
+[Inspect the shared predicate](https://taz33m.github.io/isotrace/#predicates). Enter `T5999` in the edge filter. This reader saw no active items. So did 5,999 others. Each of 6,000 inserts changes the answer. IsoTrace keeps one proof per inserted row, and every reader remains in the serial order.
+
+Only transactions containing a single predicate read can share evidence. They must have identical begin times, tables, predicates and returned rows. The seed, zero-duration transactions and mixed operations stay separate. Members have the same realtime predecessors, and the earliest finisher carries all the group's outgoing realtime constraints. The checker places the group at its first available position in a passing order.
+
+In JSON, the first ID in each `predicateGroups` array represents the group. Its `prw` edges apply to all members. Expand those edges when enumerating individual conflicts. The [reference tests](tests/cohorts.test.ts) compare 90 cases with the ungrouped checker, including staggered commits and strict failures. Returned row IDs must be unique within each read. Nested object IDs compare independently of property order.
+
+| Synthetic predicate workload | Reader × writer pairs | Stored proofs |
+|---|---:|---:|
+| 200 identical readers, 200 inserts | 40,000 | 200 |
+| 25,000 identical readers, 25,000 inserts | 625,000,000 | 25,000 |
+| 200 different thresholds, 200 matching inserts | 40,000 | 40,000 |
+
+**Remaining limit.** Different predicates can match the same rows. IsoTrace retains separate evidence for each distinct predicate, so doubling both groups can still quadruple the output. Run `npm run bench:strict` to reproduce both cases.
 
 ## Where the checker broke
 
@@ -201,6 +215,7 @@ All results below were produced by local commands in this checkout.
 | `npm run fixtures` | Print checked-in fixture catalog |
 | `npm run bench` | Run deterministic benchmark smoke |
 | `npm run analyze -- <file>` | Analyze a custom history file |
+| `npm run analyze -- <file> --summary` | Print verdict and counts without the full transaction order |
 | `npm run analyze -- <file> --validate` | Validate a history without running analysis |
 | `npm run analyze -- <file> --json` | Emit JSON report envelope |
 | `npm run analyze -- <trace.sql> --sql-trace` | Import constrained annotated SQL trace syntax |
