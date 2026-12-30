@@ -243,19 +243,21 @@ function addPredicateReadDependencies(
   for (const reader of transactions) {
     for (const op of reader.ops) {
       if (op.type !== "predicate-read") continue;
+      const rows = new Map(op.returnedRows.map(row => [predicateRowIdentity(row.id), row]));
       for (const writer of transactions) {
         if (writer.id === reader.id) continue;
         if (!couldAffectPredicateRead(reader, writer)) continue;
         for (const write of writer.ops) {
           if (write.type !== "write" || !isRelationalWrite(write) || write.table !== op.table) continue;
-          const beforeMatches = returnedRowsContain(op, write.rowId);
+          const returned = rows.get(predicateRowIdentity(write.rowId));
+          const beforeMatches = returned !== undefined;
           const afterMatches = afterPredicateMembership(write, op, addNote);
           if (afterMatches === "unknown") continue;
           if (beforeMatches === afterMatches) continue;
           if (hasEquivalentPointRw(ranks, reader, writer, write)) continue;
           const rowKey = relationalRowKey(write.table, write.rowId);
           const mutation = edgeMutation(write, beforeMatches, afterMatches);
-          const predicateProof = buildPredicateProof(write, op, beforeMatches, afterMatches, mutation);
+          const predicateProof = buildPredicateProof(write, op, beforeMatches, afterMatches, mutation, returned);
           add({
             from: reader.id,
             to: writer.id,
@@ -278,14 +280,6 @@ function addPredicateReadDependencies(
 function couldAffectPredicateRead(reader: Transaction, writer: Transaction): boolean {
   if (typeof reader.begin !== "number" || typeof writer.commit !== "number") return true;
   return writer.commit > reader.begin;
-}
-
-function returnedRowsContain(op: PredicateReadOp, rowId: WriteOp["rowId"]): boolean {
-  return returnedRowFor(op, rowId) !== null;
-}
-
-function returnedRowFor(op: PredicateReadOp, rowId: WriteOp["rowId"]): PredicateReadRow | null {
-  return op.returnedRows.find((row) => predicateRowIdentity(row.id) === predicateRowIdentity(rowId ?? null)) ?? null;
 }
 
 // A point dependency may be implicit through a chain of later versions.
@@ -351,13 +345,14 @@ function buildPredicateProof(
   beforeMatches: boolean,
   afterMatches: boolean,
   mutation: WriteMutation,
+  returned?: PredicateReadRow,
 ): PredicateProof {
   return {
     table: write.table,
     rowId: write.rowId,
     predicate: read.predicate,
     mutation,
-    before: beforeProofEvidence(write, read, beforeMatches),
+    before: beforeProofEvidence(write, read, beforeMatches, returned),
     after: afterProofEvidence(write, afterMatches),
     explanation: `${mutation} changed ${write.table}/${formatJsonValue(write.rowId)} from ${beforeMatches ? "matching" : "not matching"} to ${afterMatches ? "matching" : "not matching"} for ${formatPredicate(read.predicate)}.`,
   };
@@ -367,8 +362,8 @@ function beforeProofEvidence(
   write: WriteOp & { rowId: JsonValue },
   read: PredicateReadOp,
   beforeMatches: boolean,
+  returnedRow?: PredicateReadRow,
 ): PredicateProofRowEvidence {
-  const returnedRow = returnedRowFor(read, write.rowId);
   if (returnedRow) {
     return { matches: beforeMatches, row: { ...returnedRow }, source: "returnedRows" };
   }
