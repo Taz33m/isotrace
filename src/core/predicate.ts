@@ -32,6 +32,7 @@ export function evaluatePredicateTruth(row: Record<string, JsonValue>, predicate
     return !result;
   }
 
+  if (!Object.hasOwn(row, predicate.column)) return "unknown";
   const left = row[predicate.column];
   if (left === undefined) return "unknown";
 
