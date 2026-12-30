@@ -4,6 +4,9 @@ import type { DependencyEdge, Transaction } from "./types";
 // T0 supplies versions but participates in no realtime comparisons.
 export function addRealtimeEdges(transactions: Transaction[], add: (edge: Omit<DependencyEdge, "id">) => void): number {
   const ordered = transactions.filter((tx) => tx.id !== "T0");
+  // Emit in source/target commit order, as in the original all-pairs scan.
+  // Grouping before the graph sort also keeps dense fan-outs contiguous.
+  const successors = ordered.map(() => [] as number[]);
   let implied = 0;
   for (let i = 0; i < ordered.length; i++) {
     const after = ordered[i];
@@ -26,13 +29,20 @@ export function addRealtimeEdges(transactions: Transaction[], add: (edge: Omit<D
         implied += j + 1;
         break;
       }
+      successors[j].push(i);
+      latestBegin = Math.max(latestBegin, before.begin!);
+    }
+  }
+  for (let i = 0; i < ordered.length; i++) {
+    const before = ordered[i];
+    for (const target of successors[i]) {
+      const after = ordered[target];
       add({
         from: before.id,
         to: after.id,
         kind: "rt",
         reason: `${before.id} committed at ${before.commit}. ${after.id} began at ${after.begin}, so realtime requires ${before.id} first.`,
       });
-      latestBegin = Math.max(latestBegin, before.begin!);
     }
   }
   return implied;

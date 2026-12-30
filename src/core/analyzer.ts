@@ -173,7 +173,10 @@ function buildEdges(transactions: Transaction[], versions: Map<string, VersionWr
   addPredicateReadDependencies(transactions, edges, add, addNote);
 
   if (mode === "strict-serializable") {
-    const implied = addRealtimeEdges(transactions, add);
+    // Each realtime pair is emitted once, and no other pass emits rt.
+    const implied = addRealtimeEdges(transactions, (edge) => {
+      edges.push({ ...edge, id: `e${edges.length + 1}` });
+    });
     if (implied) addNote(`Realtime graph omits ${implied} pairs implied by paths through other transactions. Counts include direct edges only.`);
   }
 
