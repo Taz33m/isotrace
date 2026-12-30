@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findCycleInComponent, tarjanScc, topologicalOrder } from "../src/core/graph";
+import { edgeSignature, findCycleInComponent, tarjanScc, topologicalOrder } from "../src/core/graph";
 import type { DependencyEdge } from "../src/core/types";
 
 function edge(from: string, to: string, id: string): DependencyEdge {
@@ -65,4 +65,9 @@ it("agrees with independent transitive closure on seeded directed graphs", () =>
       expect(remaining.size).toBe(0);
     }
   }
+});
+
+it("keeps delimiter-bearing transaction IDs separate during deduplication", () => {
+  const base = {kind:"rw" as const, reason:"same evidence"};
+  expect(edgeSignature({...base,from:"x|y",to:"z"})).not.toBe(edgeSignature({...base,from:"x",to:"y|z"}));
 });

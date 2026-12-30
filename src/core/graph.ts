@@ -96,7 +96,7 @@ export function findCycleInComponent(component: string[], edges: DependencyEdge[
 }
 
 export function edgeSignature(edge: Omit<DependencyEdge, "id">): string {
-  return [edge.kind, edge.from, edge.to, edge.key ?? "", edge.reason].join("|");
+  return JSON.stringify([edge.kind, edge.from, edge.to, edge.key, edge.reason, edge.rowId, edge.predicate]);
 }
 
 export function topologicalOrder(nodes: string[], edges: DependencyEdge[]): string[] | null {
