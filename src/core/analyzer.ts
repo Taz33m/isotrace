@@ -1,4 +1,4 @@
-import { addRealtimeEdges } from "./realtime";
+import { addRealtime, projectCycle, type Timeline } from "./realtime";
 import type {
   AnalysisResult,
   CycleWitness,
@@ -51,10 +51,18 @@ export function analyzeHistory(history: History, options: AnalyzeOptions = {}): 
   const nodes = buildNodes(normalized.committed);
   const versions = buildVersionIndex(normalized.committed, normalized.order);
   const analysisNotes: string[] = [];
-  const edges = buildEdges(normalized.committed, versions, mode, analysisNotes);
-  const cycles = findCycles(nodes.map((node) => node.id), edges);
-  const serialCycles = mode === "serializable" ? cycles : findCycles(nodes.map((node) => node.id), edges.filter((edge) => edge.kind !== "rt"));
-  const orderWitness = buildOrderWitness(mode, nodes, edges, cycles);
+  const edges = buildEdges(normalized.committed, versions, analysisNotes);
+  const ids = nodes.map((node) => node.id);
+  const dataCount = edges.length;
+  const serialCycles = findCycles(ids, edges);
+  const timeline = mode === "strict-serializable" ? addRealtime(normalized.committed, edges, analysisNotes) : undefined;
+  const graphIds = timeline ? ids.concat([...timeline.checkpoints]) : ids;
+  const graphEdges = timeline ? edges.concat(timeline.links) : edges;
+  const cycles = graphEdges.length === dataCount
+    ? serialCycles
+    : findCycles(graphIds, graphEdges, timeline ? (path) => projectCycle(path, timeline, normalized.txById, edges) : undefined);
+  edges.sort(compareEdges);
+  const orderWitness = buildOrderWitness(mode, graphIds, graphEdges, cycles, timeline);
   const kindCounts = countKinds(edges);
   const ignoredTransactions = normalized.ignored.map((tx) => tx.id);
   const verdict = buildIsolationVerdict({
@@ -66,6 +74,7 @@ export function analyzeHistory(history: History, options: AnalyzeOptions = {}): 
 
   return {
     history,
+    ...(timeline && { realtime: timeline.index }),
     mode,
     ok: cycles.length === 0,
     verdict,
@@ -98,19 +107,18 @@ function buildNodes(transactions: Transaction[]): GraphNode[] {
   }));
 }
 
-function buildOrderWitness(mode: IsolationMode, nodes: GraphNode[], edges: DependencyEdge[], cycles: CycleWitness[]): OrderWitness | null {
+function buildOrderWitness(mode: IsolationMode, ids: string[], edges: DependencyEdge[], cycles: CycleWitness[], timeline?: Timeline): OrderWitness | null {
   if (cycles.length > 0) return null;
-  const transactions = topologicalOrder(
-    nodes.map((node) => node.id),
-    edges,
-  );
-  if (!transactions) return null;
+  const order = topologicalOrder(ids, edges);
+  if (!order) return null;
+  const transactions = timeline ? order.filter(id => !timeline.checkpoints.has(id)) : order;
+  const visible = timeline ? edges.filter(edge => edge.kind !== "rt") : edges;
   return {
     kind: "topological-order",
     mode,
     transactions,
-    edgeIds: edges.map((edge) => edge.id),
-    summary: `A deterministic topological order satisfies all ${edges.length} dependency edges under ${mode}.`,
+    edgeIds: visible.map((edge) => edge.id),
+    summary: timeline ? `The order satisfies ${visible.length} data dependencies and ${timeline.index.pairs} realtime pairs.` : `A deterministic topological order satisfies all ${edges.length} dependency edges under ${mode}.`,
   };
 }
 
@@ -130,7 +138,7 @@ function buildVersionIndex(transactions: Transaction[], order: Map<string, numbe
   return versions;
 }
 
-function buildEdges(transactions: Transaction[], versions: Map<string, VersionWrite[]>, mode: IsolationMode, analysisNotes: string[]): DependencyEdge[] {
+function buildEdges(transactions: Transaction[], versions: Map<string, VersionWrite[]>, analysisNotes: string[]): DependencyEdge[] {
   const seen = new Set<string>();
   const edges: DependencyEdge[] = [];
   const seenNotes = new Set<string>();
@@ -172,15 +180,7 @@ function buildEdges(transactions: Transaction[], versions: Map<string, VersionWr
   }
   addPredicateReadDependencies(transactions, edges, add, addNote);
 
-  if (mode === "strict-serializable") {
-    // Each realtime pair is emitted once, and no other pass emits rt.
-    const implied = addRealtimeEdges(transactions, (edge) => {
-      edges.push({ ...edge, id: `e${edges.length + 1}` });
-    });
-    if (implied) addNote(`Realtime graph omits ${implied} pairs implied by paths through other transactions. Counts include direct edges only.`);
-  }
-
-  return edges.sort(compareEdges);
+  return edges;
 }
 
 function requireStrictTimestamps(transactions: Transaction[]): void {
@@ -389,7 +389,7 @@ function edgeMutation(
   return "update";
 }
 
-function findCycles(nodeIds: string[], edges: DependencyEdge[]): CycleWitness[] {
+function findCycles(nodeIds: string[], edges: DependencyEdge[], project?: (path: DependencyEdge[]) => DependencyEdge[]): CycleWitness[] {
   const components = tarjanScc({ nodes: nodeIds, edges });
   const cycles: CycleWitness[] = [];
 
@@ -408,8 +408,9 @@ function findCycles(nodeIds: string[], edges: DependencyEdge[]): CycleWitness[] 
   for (const component of components) {
     const candidates = internal.get(component);
     if (!candidates) continue;
-    const cycleEdges = findCycleInComponent(component, candidates);
-    if (!cycleEdges) continue;
+    const path = findCycleInComponent(component, candidates);
+    if (!path) continue;
+    const cycleEdges = project ? project(path) : path;
     const classification = classifyCycle(cycleEdges);
     const txs = cycleTransactions(cycleEdges);
     cycles.push({

@@ -202,7 +202,15 @@ export interface IsolationVerdict {
   limitations: string[];
 }
 
+export interface RealtimeIndex {
+  pairs: number;
+  links: number;
+  // Each target follows every non-seed commit up to and including through.
+  barriers: { through: string; targets: string[] }[];
+}
+
 export interface AnalysisResult {
+  realtime?: RealtimeIndex;
   history: History;
   mode: IsolationMode;
   ok: boolean;

@@ -208,6 +208,28 @@
             }
           }
         },
+        "realtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pairs", "links", "barriers"],
+          "properties": {
+            "pairs": { "type": "integer", "minimum": 1 },
+            "links": { "type": "integer", "minimum": 1 },
+            "barriers": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["through", "targets"],
+                "properties": {
+                  "through": { "type": "string" },
+                  "targets": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
         "validationNotes": {
           "type": "array",
           "items": {

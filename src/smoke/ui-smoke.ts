@@ -348,6 +348,22 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByRole("button", { name: "Enforce realtime" }).click();
   await page.getByTestId("time-result").filter({ hasText: "closes a cycle" }).waitFor();
 
+  await page.getByRole("button", {name:/Two waves/}).click();
+  await page.getByText("36,000,000 realtime pairs · 12,000 internal links").waitFor();
+  const lookup = page.getByLabel("Find realtime predecessors");
+  await lookup.fill("T12000");
+  await page.getByText("T12000 follows 6,000 commits through T6000.").waitFor();
+  await lookup.fill("T1");
+  await page.getByText("No realtime predecessors").waitFor();
+  await lookup.fill("T99999");
+  await page.getByText("Unknown or excluded transaction").waitFor();
+  await page.getByRole("button", {name:"Jump to anti-dependency"}).click();
+  await page.getByTestId("selected-edge").filter({hasText:"T12000 -> T1"}).waitFor();
+  await page.getByRole("button", {name:"Next →"}).click();
+  await page.getByTestId("selected-edge").filter({hasText:"T1 -> T12000"}).waitFor();
+  await page.getByRole("button", {name:"Ignore realtime"}).click();
+  await page.getByTestId("time-result").filter({hasText:"A serial order exists"}).waitFor();
+
   const validHistory = {
     name: "ui_smoke_custom",
     description: "valid custom import for the smoke harness",

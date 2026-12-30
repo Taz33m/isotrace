@@ -28,7 +28,13 @@ const edgeColors: Record<EdgeKind, string> = {
 
 export default function App() {
   const [selectedSlug, setSelectedSlug] = useState(
-    location.hash === "#strict" ? "__strict__" : location.hash === "#chain" ? "__chain__" : fixtureCatalog[0].slug,
+    location.hash === "#barrier"
+      ? "__barrier__"
+      : location.hash === "#strict"
+        ? "__strict__"
+        : location.hash === "#chain"
+          ? "__chain__"
+          : fixtureCatalog[0].slug,
   );
   const [sampleHistory, setSampleHistory] = useState<History | null>(() =>
     selectedSlug === "__chain__" ? sparseHistory("stale") : null,
@@ -37,8 +43,12 @@ export default function App() {
   const [customText, setCustomText] = useState(() => JSON.stringify(fixtureCatalog[0].history, null, 2));
   const [customError, setCustomError] = useState<string | null>(null);
   const selectedFixture = fixtureCatalog.find((entry) => entry.slug === selectedSlug) ?? fixtureCatalog[0];
-  const realtime = selectedSlug === "__strict__";
-  const strictExample = useMemo(() => (realtime ? intervalHistory("stale", 12000) : null), [realtime]);
+  const barrier = selectedSlug === "__barrier__";
+  const realtime = selectedSlug === "__strict__" || barrier;
+  const strictExample = useMemo(
+    () => (realtime ? intervalHistory(barrier ? "wave-stale" : "stale", 12000) : null),
+    [realtime, barrier],
+  );
   const selected = strictExample
     ? { slug: "__strict__", title: "Realtime order", history: strictExample }
     : selectedSlug === "__chain__" && sampleHistory
@@ -57,7 +67,7 @@ export default function App() {
       }),
     [selected.history, strictMode],
   );
-  const large = selected.history.transactions.length > 16 || result.edges.length > 48;
+  const large = !!result.realtime || selected.history.transactions.length > 16 || result.edges.length > 48;
   const [revision, setRevision] = useState(0);
   const sample = selectedSlug === "__chain__";
   function loadChain(shape: "current" | "stale") {
@@ -111,7 +121,7 @@ export default function App() {
             <small>12,001 tx</small>
           </button>
           <button
-            className={realtime ? "scenarioButton active" : "scenarioButton"}
+            className={realtime && !barrier ? "scenarioButton active" : "scenarioButton"}
             type="button"
             onClick={() => {
               setSelectedSlug("__strict__");
@@ -120,6 +130,18 @@ export default function App() {
             }}
           >
             <span>Realtime order</span>
+            <small>12,001 tx</small>
+          </button>
+          <button
+            className={barrier ? "scenarioButton active" : "scenarioButton"}
+            type="button"
+            onClick={() => {
+              setSelectedSlug("__barrier__");
+              setStrictMode(true);
+              setCustomError(null);
+            }}
+          >
+            <span>Two waves</span>
             <small>12,001 tx</small>
           </button>
           {fixtureCatalog.map((entry) => (
@@ -883,6 +905,12 @@ function TraceReader({
       {compareTime && (
         <>
           <h2>Can T12000 run before T1?</h2>
+          {history.name === "wave-stale" && (
+            <p>
+              Two groups of 6,000 transactions overlap within each group. The entire first group finishes before the second
+              starts.
+            </p>
+          )}
           <p>
             T1 writes gate = 1. Much later, T12000 reads the original 0 from T0. Keep the operations fixed and change the ordering
             rule.
@@ -900,7 +928,7 @@ function TraceReader({
               ? "A serial order exists. T12000 can read 0 if it runs before T1."
               : "T1 finished before T12000 started. The stale read forces the reverse order and closes a cycle."}
           </p>
-          {!result.ok && (
+          {!result.ok && !result.realtime && (
             <p>
               <strong>{result.kindCounts.rt.toLocaleString("en-US")} direct realtime edges</strong> enforce all{" "}
               {((12000 * 11999) / 2).toLocaleString("en-US")} ordered pairs.
@@ -929,9 +957,11 @@ function TraceReader({
           </p>
         </>
       )}
+      {result.realtime && <RealtimeInspector result={result} />}
       <div className="readerStats">
-        {result.nodes.length.toLocaleString("en-US")} committed · {edges.length.toLocaleString("en-US")} dependencies ·{" "}
-        {cycles.length} {cycles.length === 1 ? "cycle witness" : "cycle witnesses"}
+        {result.nodes.length.toLocaleString("en-US")} committed · {edges.length.toLocaleString("en-US")}{" "}
+        {result.realtime ? "explicit edges" : "dependencies"} · {cycles.length}{" "}
+        {cycles.length === 1 ? "cycle witness" : "cycle witnesses"}
       </div>
       <div className="readerControls">
         {cycle && (
@@ -945,7 +975,7 @@ function TraceReader({
           </button>
         )}
         <button aria-pressed={view === "edges"} onClick={() => changeView("edges")}>
-          All dependencies
+          {result.realtime ? "Explicit edges" : "All dependencies"}
         </button>
         {view === "edges" && (
           <input
@@ -1020,5 +1050,59 @@ function TraceReader({
         ))}
       </details>
     </section>
+  );
+}
+
+function RealtimeInspector({ result }: { result: AnalysisResult }) {
+  const { links, pairs, barriers } = result.realtime!;
+  const [position, setPosition] = useState(0);
+  const [query, setQuery] = useState("");
+  const ordered = useMemo(() => result.nodes.filter((node) => node.id !== "T0"), [result]);
+  const ranks = useMemo(() => new Map(ordered.map((node, i) => [node.id, i + 1])), [ordered]);
+  const group = barriers[position];
+  const limit = ranks.get(group.through)!;
+  const target = ordered[ranks.get(group.targets[0])! - 1];
+  const end = ordered[limit - 1];
+  const selected = query.trim();
+  const matches = selected ? barriers.find((b) => b.targets.includes(selected)) : group;
+  return (
+    <div className="timeline">
+      <strong>
+        {pairs.toLocaleString("en-US")} realtime pairs · {links.toLocaleString("en-US")} internal links
+      </strong>
+      <p>
+        {barriers.length.toLocaleString("en-US")} {barriers.length === 1 ? "checkpoint" : "checkpoints"} ·{" "}
+        {limit.toLocaleString("en-US")} commits through {end.id} at time {end.commit} must precede{" "}
+        {group.targets.length.toLocaleString("en-US")} {group.targets.length === 1 ? "transaction" : "transactions"}, starting
+        with {target.id} in commit order.
+      </p>
+      {barriers.length > 1 && (
+        <input
+          type="range"
+          aria-label="Checkpoint"
+          min="0"
+          max={barriers.length - 1}
+          value={position}
+          onChange={(e) => setPosition(Number(e.target.value))}
+        />
+      )}
+      <div className="readerControls">
+        <input
+          aria-label="Find realtime predecessors"
+          placeholder="Transaction ID"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {selected && (
+          <span role="status">
+            {!ranks.has(selected)
+              ? "Unknown or excluded transaction"
+              : matches
+                ? `${selected} follows ${ranks.get(matches.through)!.toLocaleString("en-US")} commits through ${matches.through}.`
+                : "No realtime predecessors"}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
