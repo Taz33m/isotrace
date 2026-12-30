@@ -240,38 +240,44 @@ function addPredicateReadDependencies(
   add: (edge: Omit<DependencyEdge, "id">) => void,
   addNote: (note: string) => void,
 ): void {
+  type Candidate = { writer: Transaction; write: WriteOp & { table: string; rowId: JsonValue } };
+  const tables = new Map<string, Candidate[]>();
+  for (const writer of transactions) {
+    for (const write of writer.ops) {
+      if (write.type !== "write" || !isRelationalWrite(write)) continue;
+      const list = tables.get(write.table) ?? [];
+      list.push({ writer, write });
+      tables.set(write.table, list);
+    }
+  }
   for (const reader of transactions) {
     for (const op of reader.ops) {
       if (op.type !== "predicate-read") continue;
       const rows = new Map(op.returnedRows.map(row => [predicateRowIdentity(row.id), row]));
-      for (const writer of transactions) {
-        if (writer.id === reader.id) continue;
-        if (!couldAffectPredicateRead(reader, writer)) continue;
-        for (const write of writer.ops) {
-          if (write.type !== "write" || !isRelationalWrite(write) || write.table !== op.table) continue;
-          const returned = rows.get(predicateRowIdentity(write.rowId));
-          const beforeMatches = returned !== undefined;
-          const afterMatches = afterPredicateMembership(write, op, addNote);
-          if (afterMatches === "unknown") continue;
-          if (beforeMatches === afterMatches) continue;
-          if (hasEquivalentPointRw(ranks, reader, writer, write)) continue;
-          const rowKey = relationalRowKey(write.table, write.rowId);
-          const mutation = edgeMutation(write, beforeMatches, afterMatches);
-          const predicateProof = buildPredicateProof(write, op, beforeMatches, afterMatches, mutation, returned);
-          add({
-            from: reader.id,
-            to: writer.id,
-            kind: "prw",
-            key: rowKey,
-            table: write.table,
-            rowId: write.rowId,
-            predicate: op.predicate,
-            predicateChange: { beforeMatches, afterMatches, mutation },
-            predicateProof,
-            mutation,
-            reason: `${reader.id} predicate-read ${write.table} where ${formatPredicate(op.predicate)} ${beforeMatches ? "returned" : "did not return"} row ${formatJsonValue(write.rowId)}, before ${writer.id}'s ${mutation} changed membership to ${afterMatches ? "matching" : "not matching"}.`,
-          });
-        }
+      for (const {writer,write} of tables.get(op.table) ?? []) {
+        if (writer.id === reader.id || !couldAffectPredicateRead(reader, writer)) continue;
+        const returned = rows.get(predicateRowIdentity(write.rowId));
+        const beforeMatches = returned !== undefined;
+        const afterMatches = afterPredicateMembership(write, op, addNote);
+        if (afterMatches === "unknown") continue;
+        if (beforeMatches === afterMatches) continue;
+        if (hasEquivalentPointRw(ranks, reader, writer, write)) continue;
+        const rowKey = relationalRowKey(write.table, write.rowId);
+        const mutation = edgeMutation(write, beforeMatches, afterMatches);
+        const predicateProof = buildPredicateProof(write, op, beforeMatches, afterMatches, mutation, returned);
+        add({
+          from: reader.id,
+          to: writer.id,
+          kind: "prw",
+          key: rowKey,
+          table: write.table,
+          rowId: write.rowId,
+          predicate: op.predicate,
+          predicateChange: { beforeMatches, afterMatches, mutation },
+          predicateProof,
+          mutation,
+          reason: `${reader.id} predicate-read ${write.table} where ${formatPredicate(op.predicate)} ${beforeMatches ? "returned" : "did not return"} row ${formatJsonValue(write.rowId)}, before ${writer.id}'s ${mutation} changed membership to ${afterMatches ? "matching" : "not matching"}.`,
+        });
       }
     }
   }
