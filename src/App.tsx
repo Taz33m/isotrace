@@ -70,7 +70,7 @@ export default function App() {
       }),
     [selected.history, strictMode],
   );
-  const large = !!result.realtime || selected.history.transactions.length > 16 || result.edges.length > 48;
+  const large = !!result.predicateGroups || !!result.realtime || selected.history.transactions.length > 16 || result.edges.length > 48;
   const [revision, setRevision] = useState(0);
   const sample = selectedSlug === "__chain__";
   function loadChain(shape: "current" | "stale") {
@@ -905,10 +905,18 @@ function TraceReader({
   const order = orderWitness?.transactions ?? [];
   const byId = useMemo(() => new Map(history.transactions.map((tx) => [tx.id, tx])), [history]);
   const positions = useMemo(() => orderPositionMap(result), [result]);
+  const groups = useMemo(() => {
+    const readers = new Map<string,string[]>();
+    for (const group of result.predicateGroups ?? []) for (const id of group) readers.set(id,group);
+    return readers;
+  },[result]);
+  const shared = groups.get(query.trim());
   const matches = useMemo(
-    () => edges.filter((e) => !query || [e.from, e.to, e.key, e.kind, e.id].includes(query.trim())),
-    [edges, query],
+    () => edges.filter((e) => !query || [e.from,e.to,e.key,e.kind,e.id].includes(query.trim()) ||
+      (shared && e.kind==="prw" && e.from===shared[0])),
+    [edges,query,shared],
   );
+  const sharedPairs = useMemo(()=>edges.reduce((total,e)=>e.kind==="prw" ? total + (groups.get(e.from)?.length ?? 1) : total,0),[groups,edges]);
   const list = view === "cycle" ? cycle.edges : matches;
   const count = view === "order" ? order.length : list.length;
   const edge = view === "order" ? null : (list[offset] ?? null);
@@ -985,10 +993,15 @@ function TraceReader({
           next write to see why that also puts the reader before T6002.
         </p>
       )}
+      {result.predicateGroups && <div className="timeline">
+        <strong>{sharedPairs.toLocaleString("en-US")} predicate conflicts · {result.kindCounts.prw.toLocaleString("en-US")} stored proofs</strong>
+        <p>Readers with identical results share row evidence. Filter explicit edges by reader ID to find its proof.</p>
+        {view==="edges" && shared && <p role="status">{shared[0]} represents {shared.length.toLocaleString("en-US")} readers including {query.trim()}.</p>}
+      </div>}
       {result.realtime && <RealtimeInspector result={result} />}
       <div className="readerStats">
         {result.nodes.length.toLocaleString("en-US")} committed · {edges.length.toLocaleString("en-US")}{" "}
-        {result.realtime ? "explicit edges" : "dependencies"} · {cycles.length}{" "}
+        {result.realtime || result.predicateGroups ? "explicit edges" : "dependencies"} · {cycles.length}{" "}
         {cycles.length === 1 ? "cycle witness" : "cycle witnesses"}
       </div>
       <div className="readerControls">
@@ -1003,7 +1016,7 @@ function TraceReader({
           </button>
         )}
         <button aria-pressed={view === "edges"} onClick={() => changeView("edges")}>
-          {result.realtime ? "Explicit edges" : "All dependencies"}
+          {result.realtime || result.predicateGroups ? "Explicit edges" : "All dependencies"}
         </button>
         {view === "edges" && (
           <input
