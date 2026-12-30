@@ -1,6 +1,7 @@
+import Grid from "./canvasui/Grid";
 import { predicateHistory, hotHistory, intervalHistory } from "./bench/intervals";
 import { Activity, AlertTriangle, CheckCircle2, Code2, GitBranch, Play, TerminalSquare } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { analyzeHistory, edgeKindLabel } from "./core/analyzer";
 import { parseHistoryJson } from "./core/artifacts";
 import { formatJsonValue } from "./core/format";
@@ -19,14 +20,20 @@ import { sparseHistory } from "./bench/sparse";
 import { fixtureCatalog } from "./fixtures";
 
 const edgeColors: Record<EdgeKind, string> = {
-  ww: "#2563eb",
-  wr: "#0f766e",
-  rw: "#b45309",
-  prw: "#be123c",
-  rt: "#7c3aed",
+  ww: "#737373",
+  wr: "#aaaaaa",
+  rw: "#d9d9d9",
+  prw: "#bbbbbb",
+  rt: "#909090",
 };
 
 export default function App() {
+  const [motion, setMotion] = useState(true);
+  const drawer = useRef<HTMLDialogElement>(null);
+  function setMenu(show: boolean) {
+    if (show) drawer.current?.showModal();
+    else drawer.current?.close();
+  }
   const [selectedSlug, setSelectedSlug] = useState(
     location.hash === "#predicates"
       ? "__predicates__"
@@ -106,199 +113,254 @@ export default function App() {
   return (
     <main className="appShell" data-testid="app-shell">
       <header className="topbar">
-        <div>
-          <div className="eyebrow">Explicit-history isolation checker</div>
+        <div className="brand">
+          <svg width="30" height="30" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
+            <ellipse cx="20" cy="20" rx="10" ry="19" transform="rotate(42 20 20)" />
+            <ellipse cx="20" cy="20" rx="10" ry="19" transform="rotate(76 20 20)" />
+          </svg>
           <h1>IsoTrace</h1>
-          <p>Turns key-value transaction histories into dependency graphs and concrete cycle witnesses.</p>
         </div>
-        <div className={`verdict ${result.ok ? "verdictOk" : "verdictBad"}`}>
-          {result.ok ? <CheckCircle2 size={22} /> : <AlertTriangle size={22} />}
-          <div>
-            <span>{result.verdict.anomaly.title}</span>
-            <strong>{result.verdict.summary}</strong>
-          </div>
-        </div>
-      </header>
-
-      <section className="workbench">
-        <aside className="scenarioRail" aria-label="Scenarios">
-          <div className="railHeader">
-            <GitBranch size={18} />
-            <span>Scenarios</span>
-          </div>
-          <button
-            className={sample ? "scenarioButton active" : "scenarioButton"}
-            type="button"
-            onClick={() => loadChain("stale")}
-          >
-            <span>One stale read</span>
-            <small>12,001 tx</small>
-          </button>
-          <button
-            className={realtime && !barrier ? "scenarioButton active" : "scenarioButton"}
-            type="button"
-            onClick={() => {
-              setSelectedSlug("__strict__");
-              setStrictMode(true);
-              setCustomError(null);
-            }}
-          >
-            <span>Realtime order</span>
-            <small>12,001 tx</small>
-          </button>
-          <button
-            className={barrier ? "scenarioButton active" : "scenarioButton"}
-            type="button"
-            onClick={() => {
-              setSelectedSlug("__barrier__");
-              setStrictMode(true);
-              setCustomError(null);
-            }}
-          >
-            <span>Two waves</span>
-            <small>12,001 tx</small>
-          </button>
-          <button
-            className={hot ? "scenarioButton active" : "scenarioButton"}
-            type="button"
-            onClick={() => {
-              setSelectedSlug("__versions__");
-              setStrictMode(true);
-              setCustomError(null);
-            }}
-          >
-            <span>Shared key</span>
-            <small>12,001 tx</small>
-          </button>
-          <button
-            type="button"
-            className={predicates ? "scenarioButton active" : "scenarioButton"}
-            onClick={() => {
-              setSelectedSlug("__predicates__");
-              setStrictMode(true);
-              setCustomError(null);
-            }}
-          >
-            <span>Shared predicate</span>
-            <small>12,001 tx</small>
-          </button>
-          {fixtureCatalog.map((entry) => (
+        <button className="chooser" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+          Scenarios <span>⌄</span>
+        </button>
+        <div className="modePanel">
+          <div className="segmented" role="group" aria-label="Graph mode">
             <button
-              className={`scenarioButton ${entry.slug === selectedSlug ? "active" : ""}`}
-              data-testid={`scenario-${entry.slug}`}
-              key={entry.slug}
-              onClick={() => {
-                setSelectedSlug(entry.slug);
-                setStrictMode(entry.history.mode === "strict-serializable");
-                setCustomError(null);
-              }}
+              aria-pressed={!strictMode}
+              className={!strictMode ? "selected" : ""}
+              onClick={() => setStrictMode(false)}
               type="button"
             >
-              <span>{entry.title}</span>
-              <small>{expectedVerdict(entry.history)}</small>
+              Serializable
             </button>
-          ))}
-          {customHistory ? (
             <button
-              className={`scenarioButton ${selectedSlug === "__custom__" ? "active" : ""}`}
-              data-testid="scenario-custom"
+              aria-pressed={strictMode}
+              className={strictMode ? "selected" : ""}
               onClick={() => {
-                setSelectedSlug("__custom__");
-                setStrictMode(customHistory.mode === "strict-serializable");
-                setCustomError(null);
-              }}
-              type="button"
-            >
-              <span>Custom JSON</span>
-              <small>{customHistory.transactions.length} tx</small>
-            </button>
-          ) : null}
-
-          <div className="importPanel">
-            <div className="railHeader">
-              <Code2 size={18} />
-              <span>Custom History</span>
-            </div>
-            <textarea
-              aria-label="Custom history JSON"
-              data-testid="custom-history-input"
-              onChange={(event) => setCustomText(event.target.value)}
-              spellCheck={false}
-              value={customText}
-            />
-            {customError ? (
-              <div className="errorBox" data-testid="custom-history-error">
-                {customError}
-              </div>
-            ) : null}
-            <div className="importActions">
-              <button
-                data-testid="analyze-custom-history"
-                onClick={() =>
-                  analyzeCustomHistory(
-                    customText,
-                    (history) => {
-                      setRevision((r) => r + 1);
-                      setCustomHistory(history);
-                    },
-                    setSelectedSlug,
-                    setStrictMode,
-                    setCustomError,
-                  )
+                try {
+                  analyzeHistory(selected.history, { strict: true });
+                  setStrictMode(true);
+                  setCustomError(null);
+                } catch (error) {
+                  setMenu(true);
+                  setCustomError(String(error));
                 }
-                type="button"
-              >
-                Analyze JSON
-              </button>
+              }}
+              type="button"
+            >
+              Strict
+            </button>
+          </div>
+        </div>
+
+        <button
+          className="importTrigger"
+          onClick={() => {
+            setMenu(true);
+            drawer.current?.querySelector("textarea")?.focus();
+          }}
+        >
+          Import JSON
+        </button>
+      </header>
+      <section className="workbench">
+        <dialog
+          className="drawer"
+          ref={drawer}
+          aria-label="Scenarios and input"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setMenu(false);
+          }}
+        >
+          <aside
+            className="scenarioRail open"
+            aria-label="Scenarios"
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest(".scenarioButton")) setMenu(false);
+            }}
+          >
+            <button className="closeDrawer" aria-label="Close" onClick={() => setMenu(false)}>
+              ×
+            </button>
+            <div className="railHeader">
+              <GitBranch size={18} />
+              <span>Scenarios</span>
+            </div>
+            {fixtureCatalog.map((entry) => (
               <button
+                className={`scenarioButton ${entry.slug === selectedSlug ? "active" : ""}`}
+                data-testid={`scenario-${entry.slug}`}
+                key={entry.slug}
                 onClick={() => {
-                  setCustomText(JSON.stringify(selected.history, null, 2));
+                  setSelectedSlug(entry.slug);
+                  setStrictMode(entry.history.mode === "strict-serializable");
                   setCustomError(null);
                 }}
                 type="button"
               >
-                Copy Active
+                <span>{entry.title}</span>
+                <small>{expectedVerdict(entry.history)}</small>
               </button>
+            ))}
+            <div className="railHeader">
+              <Activity size={17} />
+              Scale tests
             </div>
-          </div>
-
-          <div className="modePanel">
-            <span>Graph mode</span>
-            <div className="segmented">
-              <button className={!strictMode ? "selected" : ""} onClick={() => setStrictMode(false)} type="button">
-                Serializable
-              </button>
+            <button
+              className={sample ? "scenarioButton active" : "scenarioButton"}
+              type="button"
+              onClick={() => loadChain("stale")}
+            >
+              <span>One stale read</span>
+              <small>12,001 tx</small>
+            </button>
+            <button
+              className={realtime && !barrier ? "scenarioButton active" : "scenarioButton"}
+              type="button"
+              onClick={() => {
+                setSelectedSlug("__strict__");
+                setStrictMode(true);
+                setCustomError(null);
+              }}
+            >
+              <span>Realtime order</span>
+              <small>12,001 tx</small>
+            </button>
+            <button
+              className={barrier ? "scenarioButton active" : "scenarioButton"}
+              type="button"
+              onClick={() => {
+                setSelectedSlug("__barrier__");
+                setStrictMode(true);
+                setCustomError(null);
+              }}
+            >
+              <span>Two waves</span>
+              <small>12,001 tx</small>
+            </button>
+            <button
+              className={hot ? "scenarioButton active" : "scenarioButton"}
+              type="button"
+              onClick={() => {
+                setSelectedSlug("__versions__");
+                setStrictMode(true);
+                setCustomError(null);
+              }}
+            >
+              <span>Shared key</span>
+              <small>12,001 tx</small>
+            </button>
+            <button
+              type="button"
+              className={predicates ? "scenarioButton active" : "scenarioButton"}
+              onClick={() => {
+                setSelectedSlug("__predicates__");
+                setStrictMode(true);
+                setCustomError(null);
+              }}
+            >
+              <span>Shared predicate</span>
+              <small>12,001 tx</small>
+            </button>
+            {customHistory ? (
               <button
-                className={strictMode ? "selected" : ""}
+                className={`scenarioButton ${selectedSlug === "__custom__" ? "active" : ""}`}
+                data-testid="scenario-custom"
                 onClick={() => {
-                  try {
-                    analyzeHistory(selected.history, { strict: true });
-                    setStrictMode(true);
-                    setCustomError(null);
-                  } catch (error) {
-                    setCustomError(String(error));
-                  }
+                  setSelectedSlug("__custom__");
+                  setStrictMode(customHistory.mode === "strict-serializable");
+                  setCustomError(null);
                 }}
                 type="button"
               >
-                Strict
+                <span>Custom JSON</span>
+                <small>{customHistory.transactions.length} tx</small>
               </button>
-            </div>
-          </div>
+            ) : null}
 
-          <div className="commandBox">
-            <TerminalSquare size={17} />
-            <code>
-              {realtime || hot || predicates
-                ? "npm run bench:strict"
-                : sample
-                  ? "npm run bench:depth"
-                  : selected.slug === "__custom__"
-                    ? "browser custom JSON"
-                    : `npm run analyze -- fixtures/${selected.slug}.json${strictMode ? " --strict" : ""}`}
-            </code>
+            <div className="importPanel">
+              <div className="railHeader">
+                <Code2 size={18} />
+                <span>Custom History</span>
+              </div>
+              <textarea
+                aria-label="Custom history JSON"
+                data-testid="custom-history-input"
+                onChange={(event) => setCustomText(event.target.value)}
+                spellCheck={false}
+                value={customText}
+              />
+              {customError ? (
+                <div className="errorBox" data-testid="custom-history-error">
+                  {customError}
+                </div>
+              ) : null}
+              <div className="importActions">
+                <button
+                  data-testid="analyze-custom-history"
+                  onClick={() =>
+                    analyzeCustomHistory(
+                      customText,
+                      (history) => {
+                        setRevision((r) => r + 1);
+                        setCustomHistory(history);
+                        setMenu(false);
+                      },
+                      setSelectedSlug,
+                      setStrictMode,
+                      setCustomError,
+                    )
+                  }
+                  type="button"
+                >
+                  Analyze JSON
+                </button>
+                <button
+                  onClick={() => {
+                    setCustomText(JSON.stringify(selected.history, null, 2));
+                    setCustomError(null);
+                  }}
+                  type="button"
+                >
+                  Copy Active
+                </button>
+              </div>
+            </div>
+
+            <div className="commandBox">
+              <TerminalSquare size={17} />
+              <code>
+                {realtime || hot || predicates
+                  ? "npm run bench:strict"
+                  : sample
+                    ? "npm run bench:depth"
+                    : selected.slug === "__custom__"
+                      ? "browser custom JSON"
+                      : `npm run analyze -- fixtures/${selected.slug}.json${strictMode ? " --strict" : ""}`}
+              </code>
+            </div>
+          </aside>
+        </dialog>
+        <div className="contextLine">
+          <div>
+            <span className="contextName">
+              {sample
+                ? "One stale read"
+                : barrier
+                  ? "Two waves"
+                  : realtime
+                    ? "Realtime order"
+                    : large
+                      ? selected.history.name
+                      : selected.title}
+            </span>
+            <span className={result.ok ? "outcome pass" : "outcome fail"}>{result.ok ? "Pass" : "Violation"}</span>
           </div>
-        </aside>
+          <div className="totals">
+            {result.nodes.length.toLocaleString("en-US")} transactions <b>·</b> {result.edges.length.toLocaleString("en-US")}{" "}
+            edges <b>·</b> {result.cycles.length} {result.cycles.length === 1 ? "cycle" : "cycles"}
+          </div>
+        </div>
 
         {large ? (
           <TraceReader
@@ -325,15 +387,40 @@ export default function App() {
             </Panel>
 
             <Panel title="Dependency Graph" icon={<GitBranch size={18} />} className="graphPanel">
+              <div className={motion ? "field" : "field paused"}>
+                <button
+                  className="motion"
+                  type="button"
+                  aria-label={motion ? "Pause animation" : "Play animation"}
+                  onClick={() => setMotion(!motion)}
+                >
+                  {motion ? "Ⅱ" : "▶"}
+                </button>
+                {motion && (
+                  <>
+                    <Grid
+                      className="fieldGrid"
+                      style={{ position: "absolute", inset: 0 }}
+                      tileSize={22}
+                      gap={1}
+                      liftHeight={7}
+                      tint={[0.74, 0.76, 0.78]}
+                      idleRipples={0}
+                    >
+                      <div className="depthField" />
+                    </Grid>
+                  </>
+                )}
+                <DependencyGraph
+                  nodes={result.nodes}
+                  edges={result.edges}
+                  cycleEdgeIds={cycleEdgeIds}
+                  orderPositions={orderPositions}
+                  onSelectEdge={setSelectedEdgeId}
+                  selectedEdgeId={selectedEdgeId}
+                />
+              </div>
               <GraphLegend />
-              <DependencyGraph
-                nodes={result.nodes}
-                edges={result.edges}
-                cycleEdgeIds={cycleEdgeIds}
-                orderPositions={orderPositions}
-                onSelectEdge={setSelectedEdgeId}
-                selectedEdgeId={selectedEdgeId}
-              />
               <SelectedEdge edge={selectedEdge} />
             </Panel>
 
@@ -446,10 +533,7 @@ function VerdictPanel({
         <span>Implicated</span>
         <strong>{verdict.implicatedTransactions.length > 0 ? verdict.implicatedTransactions.join(", ") : "none"}</strong>
       </div>
-      <div className="diagnosisMeta">
-        <span>Inspect first</span>
-        <strong>{verdict.inspectFirst}</strong>
-      </div>
+
       {verdict.evidence.proofEdges.length > 0 ? (
         <div className="proofEdgeList" aria-label="Verdict proof edge sequence">
           {verdict.evidence.proofEdges.map((proofEdge) => (
@@ -478,11 +562,14 @@ function VerdictPanel({
           ))}
         </div>
       ) : null}
-      <div className="diagnosisLimitations">
-        {verdict.limitations.map((limitation) => (
-          <span key={limitation}>{limitation}</span>
-        ))}
-      </div>
+      <details>
+        <summary>Model limitations</summary>
+        <div className="diagnosisLimitations">
+          {verdict.limitations.map((limitation) => (
+            <span key={limitation}>{limitation}</span>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
@@ -612,15 +699,29 @@ function DependencyGraph({
 }) {
   const positions = layoutNodes(nodes);
   return (
-    <svg className="graphSvg" viewBox="0 0 780 390" role="img" aria-label="Dependency graph">
+    <svg
+      className="graphSvg"
+      viewBox={nodes.length === 3 && nodes.some((n) => n.id === "T0") ? "32 0 644 390" : "0 0 780 390"}
+      role="img"
+      aria-label="Dependency graph"
+    >
       <defs>
         {(["ww", "wr", "rw", "prw", "rt"] as EdgeKind[]).map((kind) => (
-          <marker id={`arrow-${kind}`} key={kind} markerHeight="8" markerWidth="8" orient="auto" refX="7" refY="4">
+          <marker
+            id={`arrow-${kind}`}
+            key={kind}
+            markerUnits="userSpaceOnUse"
+            markerHeight="12"
+            markerWidth="12"
+            orient="auto"
+            refX="7"
+            refY="4"
+          >
             <path d="M 0 0 L 8 4 L 0 8 z" fill={edgeColors[kind]} />
           </marker>
         ))}
-        <marker id="arrow-cycle" markerHeight="8" markerWidth="8" orient="auto" refX="7" refY="4">
-          <path d="M 0 0 L 8 4 L 0 8 z" fill="#dc2626" />
+        <marker id="arrow-cycle" markerUnits="userSpaceOnUse" markerHeight="12" markerWidth="12" orient="auto" refX="7" refY="4">
+          <path d="M 0 0 L 8 4 L 0 8 z" fill="#f3f3f3" />
         </marker>
       </defs>
 
@@ -630,7 +731,15 @@ function DependencyGraph({
         if (!from || !to) return null;
         const isCycle = cycleEdgeIds.has(edge.id);
         const isSelected = selectedEdgeId === edge.id;
-        const curve = curvePath(from.x, from.y, to.x, to.y, index);
+        // The small-graph view is capped at 48 edges. Fan out parallel
+        // edges around the center, leaving a separate arc for reverse traffic.
+        const parallel = edges.filter((other) => other.from === edge.from && other.to === edge.to);
+        const reverse = edges.some((other) => other.to === edge.from && other.from === edge.to);
+        const lane = parallel.indexOf(edge);
+        const offset = reverse
+          ? (Math.min(140, 0.52 * Math.hypot(from.x - to.x, from.y - to.y)) * (lane + 1)) / parallel.length
+          : (lane - (parallel.length - 1) / 2) * Math.min(66, 220 / parallel.length);
+        const curve = curvePath(from.x, from.y, to.x, to.y, offset);
         return (
           <g key={edge.id}>
             <path
@@ -647,10 +756,19 @@ function DependencyGraph({
                 }
               }}
               role="button"
-              stroke={isCycle ? "#dc2626" : edgeColors[edge.kind]}
+              stroke={isCycle ? "#f3f3f3" : edgeColors[edge.kind]}
               tabIndex={0}
             />
+            <circle
+              className="signal"
+              r={isSelected ? 5 : 3}
+              fill={isCycle ? "#ffffff" : edgeColors[edge.kind]}
+              pointerEvents="none"
+            >
+              <animateMotion path={curve.path} dur={`${3 + index * 0.35}s`} repeatCount="indefinite" />
+            </circle>
             <text
+              onClick={() => onSelectEdge(edge.id)}
               className={`edgeLabel ${isCycle ? "cycleText" : ""} ${isSelected ? "selectedText" : ""}`}
               x={curve.labelX}
               y={curve.labelY}
@@ -667,17 +785,19 @@ function DependencyGraph({
         if (!position) return null;
         return (
           <g key={node.id} transform={`translate(${position.x - 45}, ${position.y - 24})`}>
-            <rect className="graphNode" width="90" height="48" rx="8" />
+            <title>{node.id}</title>
+            <circle cx="45" cy="24" r="43" className="orbit" />
+            <circle cx="45" cy="24" r="37" className="graphNode" />
             {orderPosition ? (
-              <text className="nodeRank" data-testid={`graph-order-rank-${node.id}`} x="74" y="15">
+              <text className="nodeRank" data-testid={`graph-order-rank-${node.id}`} x="76" y="-7">
                 #{orderPosition}
               </text>
             ) : null}
             <text className="nodeId" x="45" y="21">
-              {node.id}
+              {node.id.length > 7 ? node.id.slice(0, 6) + "…" : node.id}
             </text>
             <text className="nodeMeta" x="45" y="36">
-              {node.begin ?? "init"}-{node.commit ?? "?"}
+              {node.id === "T0" ? "seed" : `${node.begin ?? "?"}–${node.commit ?? "?"}`}
             </text>
           </g>
         );
@@ -751,17 +871,17 @@ function GraphLegend() {
 }
 
 function layoutNodes(nodes: GraphNode[]): Map<string, { x: number; y: number }> {
-  const centerX = 390;
+  const centerX = nodes.length === 3 && nodes.some((n) => n.id === "T0") ? 512 : 390;
   const centerY = 195;
-  const radiusX = 270;
+  const radiusX = 225;
   const radiusY = 125;
   const positions = new Map<string, { x: number; y: number }>();
   nodes.forEach((node, index) => {
-    if (node.id === "T0") {
-      positions.set(node.id, { x: 110, y: 195 });
+    if (node.id === "T0" && nodes.length <= 3) {
+      positions.set(node.id, { x: 157, y: 195 });
       return;
     }
-    const nonInitial = nodes.filter((candidate) => candidate.id !== "T0");
+    const nonInitial = nodes.filter((candidate) => nodes.length > 3 || candidate.id !== "T0");
     const nonInitialIndex = nonInitial.findIndex((candidate) => candidate.id === node.id);
     const angle = -Math.PI / 2 + (2 * Math.PI * nonInitialIndex) / Math.max(nonInitial.length, 1);
     positions.set(node.id, {
@@ -778,20 +898,26 @@ function curvePath(
   y1: number,
   x2: number,
   y2: number,
-  index: number,
+  offset: number,
 ): { path: string; labelX: number; labelY: number } {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const midX = x1 + dx / 2;
   const midY = y1 + dy / 2;
   const distance = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
-  const offset = ((index % 5) - 2) * 14;
+
   const controlX = midX - (dy / distance) * offset;
   const controlY = midY + (dx / distance) * offset;
+  function boundary(x: number, y: number) {
+    const t = 1 / Math.max(Math.hypot(controlX - x, controlY - y) / 44, 1);
+    return [x + t * (controlX - x), y + t * (controlY - y)];
+  }
+  const [sx, sy] = boundary(x1, y1),
+    [ex, ey] = boundary(x2, y2);
   return {
-    path: `M ${x1} ${y1} Q ${controlX} ${controlY} ${x2} ${y2}`,
-    labelX: controlX,
-    labelY: controlY - 6,
+    path: `M ${sx} ${sy} Q ${controlX} ${controlY} ${ex} ${ey}`,
+    labelX: (sx + 2 * controlX + ex) / 4,
+    labelY: (sy + 2 * controlY + ey) / 4 + 5,
   };
 }
 

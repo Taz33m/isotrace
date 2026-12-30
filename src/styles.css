@@ -1,8 +1,12 @@
 :root {
-  color: #17202a;
-  background: #f5f7fa;
   font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -33,24 +37,13 @@ code {
 
 .appShell {
   min-height: 100vh;
-  padding: 24px;
 }
 
 .topbar {
-  align-items: center;
   display: flex;
-  gap: 24px;
   justify-content: space-between;
   margin: 0 auto 18px;
   max-width: 1440px;
-}
-
-.eyebrow {
-  color: #506070;
-  font-size: 0.78rem;
-  font-weight: 700;
-  margin-bottom: 4px;
-  text-transform: uppercase;
 }
 
 h1,
@@ -60,68 +53,26 @@ p {
 }
 
 h1 {
-  color: #111827;
+  color: #ecf2fa;
   font-size: 2.2rem;
   line-height: 1.05;
 }
 
 .topbar p {
-  color: #465568;
+  color: #bec9d8;
   margin-top: 8px;
   max-width: 720px;
 }
 
-.verdict {
-  align-items: center;
-  border: 1px solid;
-  border-radius: 8px;
-  display: flex;
-  flex: 0 0 auto;
-  gap: 12px;
-  min-width: 230px;
-  padding: 14px 16px;
-}
-
-.verdict span,
-.verdict strong {
-  display: block;
-}
-
-.verdict span {
-  font-size: 0.84rem;
-  font-weight: 800;
-}
-
-.verdict strong {
-  font-size: 0.78rem;
-  font-weight: 650;
-  margin-top: 2px;
-}
-
-.verdictOk {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #047857;
-}
-
-.verdictBad {
-  background: #fff7ed;
-  border-color: #fed7aa;
-  color: #c2410c;
-}
-
 .workbench {
-  display: grid;
-  gap: 18px;
-  grid-template-columns: 260px minmax(0, 1fr);
   margin: 0 auto;
   max-width: 1440px;
 }
 
 .scenarioRail,
 .panel {
-  background: #ffffff;
-  border: 1px solid #d8e0ea;
+  background: #11161d;
+  border: 1px solid #29323e;
   border-radius: 8px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
@@ -130,31 +81,23 @@ h1 {
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
 }
 
 .railHeader,
 .panel h2 {
   align-items: center;
-  color: #1f2937;
+  color: #ecf2fa;
   display: flex;
   font-size: 0.92rem;
-  font-weight: 800;
   gap: 8px;
 }
 
 .scenarioButton {
   gap: 10px;
   align-items: center;
-  background: #f8fafc;
-  border: 1px solid #dbe3ed;
   border-radius: 8px;
-  color: #1f2937;
   display: flex;
   justify-content: space-between;
-  min-height: 44px;
-  padding: 10px 12px;
   text-align: left;
 }
 
@@ -163,19 +106,16 @@ h1 {
 }
 
 .scenarioButton.active {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #1d4ed8;
+  color: #74e6ca;
 }
 
 .scenarioButton small {
   white-space: nowrap;
-  color: #64748b;
   font-weight: 700;
 }
 
 .importPanel {
-  border-top: 1px solid #e5eaf1;
+  border-top: 1px solid #29323e;
   display: grid;
   gap: 10px;
   margin-top: 4px;
@@ -183,10 +123,10 @@ h1 {
 }
 
 .importPanel textarea {
-  background: #0f172a;
-  border: 1px solid #263244;
+  background: #ecf2fa;
+  border: 1px solid #ecf2fa;
   border-radius: 8px;
-  color: #dbeafe;
+  color: #19312e;
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 0.74rem;
   line-height: 1.45;
@@ -198,7 +138,7 @@ h1 {
 }
 
 .importPanel textarea:focus {
-  border-color: #2563eb;
+  border-color: #74e6ca;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
@@ -209,39 +149,39 @@ h1 {
 }
 
 .importActions button {
-  background: #f8fafc;
-  border: 1px solid #dbe3ed;
+  background: #171e27;
+  border: 1px solid #29323e;
   border-radius: 8px;
-  color: #1f2937;
+  color: #ecf2fa;
   font-size: 0.82rem;
   font-weight: 800;
   min-height: 36px;
 }
 
 .importActions button:first-child {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
-  color: #ffffff;
+  background: #74e6ca;
+  border-color: #74e6ca;
+  color: #11161d;
 }
 
 .errorBox {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: #352125;
+  border: 1px solid #663b36;
   border-radius: 8px;
-  color: #991b1b;
+  color: #ff9988;
   font-size: 0.78rem;
   line-height: 1.35;
   padding: 9px 10px;
 }
 
 .modePanel {
-  border-top: 1px solid #e5eaf1;
+  border-top: 1px solid #29323e;
   margin-top: 4px;
   padding-top: 14px;
 }
 
 .modePanel > span {
-  color: #475569;
+  color: #bec9d8;
   display: block;
   font-size: 0.78rem;
   font-weight: 800;
@@ -250,33 +190,25 @@ h1 {
 }
 
 .segmented {
-  background: #eef2f7;
-  border-radius: 8px;
   display: grid;
   gap: 4px;
-  grid-template-columns: 1fr 1fr;
-  padding: 4px;
 }
 
 .segmented button {
   background: transparent;
   border: 0;
-  border-radius: 6px;
-  color: #475569;
-  font-size: 0.84rem;
-  min-height: 34px;
 }
 
 .segmented button.selected {
-  background: #ffffff;
-  color: #111827;
+  background: #11161d;
+  color: #ecf2fa;
   font-weight: 800;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .commandBox {
   align-items: center;
-  background: #111827;
+  background: #ecf2fa;
   border-radius: 8px;
   color: #e5e7eb;
   display: flex;
@@ -294,49 +226,34 @@ h1 {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
   margin-bottom: 8px;
 }
 
 .graphLegend span {
   align-items: center;
-  color: #475569;
   display: inline-flex;
-  font-size: 0.76rem;
-  font-weight: 700;
   gap: 5px;
 }
 
 .graphLegend i {
   border-radius: 50%;
-  display: inline-block;
-  height: 9px;
-  width: 9px;
 }
 
 .graphLegend code {
-  color: #111827;
   font-size: 0.74rem;
-  font-weight: 900;
 }
 
 .mainGrid {
   display: grid;
-  gap: 18px;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
-  grid-template-rows: auto auto;
 }
 
 .panel {
   min-width: 0;
   overflow: hidden;
-  padding: 16px;
 }
 
 .panel h2 {
-  border-bottom: 1px solid #e5eaf1;
-  margin: -2px -2px 12px;
-  padding: 0 0 10px;
+  border-bottom: 1px solid #29323e;
 }
 
 .verdictPanel,
@@ -354,7 +271,7 @@ h1 {
 }
 
 .scenarioDescription {
-  color: #475569;
+  color: #bec9d8;
   font-size: 0.92rem;
   line-height: 1.45;
   margin-bottom: 12px;
@@ -362,17 +279,14 @@ h1 {
 
 .diagnosis {
   display: grid;
-  gap: 12px;
 }
 
 .diagnosisGrid {
-  display: grid;
-  gap: 8px;
   grid-template-columns: 1fr 1fr;
 }
 
 .statusPill {
-  border: 1px solid #d8e0ea;
+  border: 1px solid #29323e;
   border-radius: 8px;
   display: grid;
   gap: 3px;
@@ -382,50 +296,45 @@ h1 {
 .statusPill span,
 .diagnosisAnomaly span,
 .diagnosisMeta span {
-  color: #64748b;
+  color: #94a4b9;
   font-size: 0.72rem;
   font-weight: 900;
   text-transform: uppercase;
 }
 
 .statusPill strong {
-  color: #111827;
+  color: #ecf2fa;
   font-size: 0.92rem;
 }
 
 .statusPill.pass {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
+  background: #19312e;
+  border-color: #345951;
 }
 
 .statusPill.fail {
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: #352125;
+  border-color: #663b36;
 }
 
 .statusPill.not-evaluated {
-  background: #f8fafc;
+  background: #171e27;
 }
 
 .diagnosisAnomaly {
   align-items: center;
-  background: #f8fafc;
-  border: 1px solid #e5eaf1;
   border-radius: 8px;
-  display: grid;
   gap: 4px;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  padding: 10px 12px;
 }
 
 .diagnosisAnomaly strong {
-  color: #111827;
+  color: #ecf2fa;
 }
 
 .diagnosisAnomaly code {
-  background: #e0f2fe;
+  background: #19312e;
   border-radius: 5px;
-  color: #075985;
+  color: #74e6ca;
   font-size: 0.72rem;
   font-weight: 900;
   padding: 3px 6px;
@@ -434,27 +343,21 @@ h1 {
 .diagnosis p,
 .diagnosisMeta strong,
 .diagnosisLimitations {
-  color: #334155;
+  color: #bec9d8;
   font-size: 0.86rem;
   line-height: 1.45;
 }
 
-.diagnosisMeta {
-  display: grid;
-  gap: 4px;
-}
-
 .proofEdgeList {
   display: grid;
-  gap: 8px;
 }
 
 .proofEdgeList button {
   align-items: start;
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
+  background: #352125;
+  border: 1px solid #663b36;
   border-radius: 7px;
-  color: #9a3412;
+  color: #ff9988;
   display: grid;
   gap: 7px;
   min-height: 44px;
@@ -463,9 +366,9 @@ h1 {
 }
 
 .proofEdgeList button.selected {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #ffffff;
+  background: #ff9988;
+  border-color: #ff9988;
+  color: #11161d;
 }
 
 .proofEdgeList code {
@@ -486,19 +389,15 @@ h1 {
 }
 
 .proofEdgeFacts {
-  color: #7c2d12;
+  color: #ff9988;
   display: grid;
   font-size: 0.74rem;
   gap: 2px;
   line-height: 1.35;
 }
 
-.proofEdgeList button.selected .proofEdgeFacts {
-  color: #ffffff;
-}
-
 .diagnosisLimitations {
-  border-top: 1px solid #e5eaf1;
+  border-top: 1px solid #29323e;
   display: grid;
   gap: 5px;
   padding-top: 10px;
@@ -506,7 +405,7 @@ h1 {
 
 .historyTable,
 .edgeTable {
-  border: 1px solid #e5eaf1;
+  border: 1px solid #29323e;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -528,8 +427,8 @@ h1 {
 .historyRow,
 .edgeRow {
   align-items: start;
-  border-top: 1px solid #e5eaf1;
-  color: #243244;
+  border-top: 1px solid #29323e;
+  color: #ecf2fa;
   font-size: 0.83rem;
   padding: 10px 12px;
 }
@@ -541,8 +440,7 @@ h1 {
 
 .historyRow.header,
 .edgeRow.header {
-  background: #f8fafc;
-  color: #475569;
+  background: #171e27;
   font-size: 0.74rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -554,23 +452,23 @@ h1 {
 }
 
 .historyRow small {
-  color: #64748b;
+  color: #94a4b9;
   font-size: 0.75rem;
   margin-top: 2px;
 }
 
 .historyRow .orderRank {
-  color: #047857;
+  color: #74e6ca;
   font-weight: 900;
 }
 
 .historyRow.ignored {
-  background: #f8fafc;
-  color: #64748b;
+  background: #171e27;
+  color: #94a4b9;
 }
 
 .selectedTxRow {
-  background: #fff7ed;
+  background: #352125;
   box-shadow: inset 4px 0 0 #f97316;
 }
 
@@ -594,31 +492,25 @@ h1 {
 }
 
 .opChip.edgeSourceOp {
-  background: #eff6ff;
-  border-color: #93c5fd;
-  color: #1d4ed8;
+  background: #19312e;
+  border-color: #345951;
+  color: #74e6ca;
 }
 
 .opChip.edgeTargetOp {
-  background: #fee2e2;
-  border-color: #fecaca;
-  color: #991b1b;
+  background: #352125;
+  border-color: #663b36;
+  color: #ff9988;
 }
 
 .graphSvg {
   display: block;
-  height: 390px;
   width: 100%;
 }
 
 .graphEdge {
   cursor: pointer;
   fill: none;
-  stroke-width: 1.7;
-}
-
-.graphEdge.cycle {
-  stroke-width: 3;
 }
 
 .graphEdge.selected {
@@ -636,45 +528,30 @@ h1 {
 }
 
 .edgeLabel {
-  fill: #334155;
   font-size: 13px;
   font-weight: 800;
   paint-order: stroke;
-  stroke: #ffffff;
-  stroke-width: 4px;
-}
-
-.cycleText {
-  fill: #dc2626;
 }
 
 .selectedText {
-  fill: #991b1b;
+  fill: #ff9988;
   font-size: 15px;
 }
 
-.graphNode {
-  fill: #ffffff;
-  stroke: #94a3b8;
-  stroke-width: 1.5;
-}
-
 .nodeId {
-  fill: #111827;
   font-size: 14px;
   font-weight: 900;
   text-anchor: middle;
 }
 
 .nodeMeta {
-  fill: #64748b;
   font-size: 11px;
   font-weight: 700;
   text-anchor: middle;
 }
 
 .nodeRank {
-  fill: #047857;
+  fill: #74e6ca;
   font-size: 10px;
   font-weight: 900;
   text-anchor: middle;
@@ -682,7 +559,7 @@ h1 {
 
 .proofEmpty {
   align-items: flex-start;
-  color: #166534;
+  color: #74e6ca;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -690,10 +567,10 @@ h1 {
 }
 
 .orderWitness {
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  background: #19312e;
+  border: 1px solid #345951;
   border-radius: 8px;
-  color: #14532d;
+  color: #74e6ca;
   display: grid;
   flex-basis: 100%;
   gap: 5px;
@@ -701,14 +578,14 @@ h1 {
 }
 
 .orderWitness span {
-  color: #047857;
+  color: #74e6ca;
   font-size: 0.72rem;
   font-weight: 900;
   text-transform: uppercase;
 }
 
 .orderWitness code {
-  color: #052e16;
+  color: #74e6ca;
   font-size: 0.86rem;
   font-weight: 900;
   overflow-wrap: anywhere;
@@ -721,25 +598,25 @@ h1 {
 }
 
 .orderWitnessSteps span {
-  background: #ffffff;
-  border: 1px solid #a7f3d0;
+  background: #11161d;
+  border: 1px solid #345951;
   border-radius: 6px;
-  color: #047857;
+  color: #74e6ca;
   font-size: 0.74rem;
   padding: 3px 6px;
   text-transform: none;
 }
 
 .orderWitness small {
-  color: #166534;
+  color: #74e6ca;
   line-height: 1.4;
 }
 
 .notesBox {
-  background: #f8fafc;
-  border: 1px solid #e5eaf1;
+  background: #171e27;
+  border: 1px solid #29323e;
   border-radius: 8px;
-  color: #475569;
+  color: #bec9d8;
   display: grid;
   font-size: 0.82rem;
   gap: 6px;
@@ -754,20 +631,20 @@ h1 {
 }
 
 .cycleCard {
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
+  background: #352125;
+  border: 1px solid #663b36;
   border-radius: 8px;
   padding: 12px;
 }
 
 .cycleCard strong {
-  color: #9a3412;
+  color: #ff9988;
   display: block;
   line-height: 1.35;
 }
 
 .cycleCard ol {
-  color: #3f2a1d;
+  color: #bec9d8;
   margin: 10px 0 0;
   padding-left: 20px;
 }
@@ -792,24 +669,24 @@ h1 {
 
 .proofEdgeButton code,
 .cycleCard code {
-  background: #ffedd5;
+  background: #352125;
   border-radius: 5px;
-  color: #9a3412;
+  color: #ff9988;
   display: inline-block;
   padding: 2px 5px;
 }
 
 .proofEdgeButton.selected code {
-  background: #dc2626;
-  color: #ffffff;
+  background: #ff9988;
+  color: #11161d;
 }
 
 .selectedEdge {
   align-items: start;
-  background: #f8fafc;
-  border: 1px solid #e5eaf1;
+  background: #171e27;
+  border: 1px solid #29323e;
   border-radius: 8px;
-  color: #334155;
+  color: #bec9d8;
   display: grid;
   font-size: 0.82rem;
   gap: 7px;
@@ -820,18 +697,18 @@ h1 {
 }
 
 .selectedEdge code {
-  color: #111827;
+  color: #ecf2fa;
   overflow-wrap: anywhere;
 }
 
 .selectedEdge.empty {
-  color: #64748b;
+  color: #94a4b9;
   display: block;
 }
 
 .predicateProofBlock {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: #11161d;
+  border: 1px solid #29323e;
   border-radius: 7px;
   display: grid;
   gap: 5px;
@@ -840,18 +717,18 @@ h1 {
 }
 
 .predicateProofBlock strong {
-  color: #0f172a;
+  color: #ecf2fa;
 }
 
 .predicateProofBlock code {
-  background: #f1f5f9;
+  background: #171e27;
   border-radius: 5px;
   padding: 1px 4px;
 }
 
 .predicateProofBlock small,
 .cycleProofMeta {
-  color: #64748b;
+  color: #94a4b9;
 }
 
 .edgeTable {
@@ -869,12 +746,12 @@ h1 {
 }
 
 .edgeButton:hover {
-  background: #f8fafc;
+  background: #171e27;
 }
 
 .edgeKind {
   border-radius: 5px;
-  color: #ffffff;
+  color: #11161d;
   display: inline-block;
   font-size: 0.72rem;
   font-weight: 900;
@@ -883,33 +760,21 @@ h1 {
   text-transform: uppercase;
 }
 
-.edgeKind.ww {
-  background: #2563eb;
-}
-
 .edgeKind.wr {
-  background: #0f766e;
+  background: #74e6ca;
 }
 
 .edgeKind.rw {
-  background: #b45309;
-}
-
-.edgeKind.prw {
-  background: #be123c;
-}
-
-.edgeKind.rt {
-  background: #7c3aed;
+  background: #ff9988;
 }
 
 .cycleEdgeRow {
-  background: #fff7ed;
+  background: #352125;
 }
 
 .selectedEdgeRow {
-  background: #fee2e2;
-  box-shadow: inset 4px 0 0 #dc2626;
+  background: #352125;
+  box-shadow: inset 4px 0 0 #ff9988;
 }
 
 @media (max-width: 1100px) {
@@ -978,29 +843,30 @@ h1 {
   margin: 12px 0;
 }
 
-.readerControls :is(button, input, select), .readerStats {
+.readerControls :is(button, input, select),
+.readerStats {
   font: inherit;
   font-size: 14px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #29323e;
   padding: 8px 12px;
-  background: white;
+  background: #151c25;
+  color: #d4e1ee;
   border-radius: 5px;
   max-width: 100%;
 }
 
-.readerControls button[aria-pressed=true] {
-  color: white;
-  background: #115e59;
+.readerControls button[aria-pressed="true"] {
+  color: #0c211b;
 }
 
 .readerStats {
-  background: #f1f5f9;
+  background: #171e27;
   font-weight: 650;
 }
 
-.reader input[type=range] {
+.reader input[type="range"] {
   width: 100%;
-  accent-color: #115e59;
+  accent-color: #74e6ca;
   margin: 12px 0;
 }
 
@@ -1010,12 +876,896 @@ h1 {
 }
 
 .timeline {
-  background: #edf8f5;
-  border-left: 3px solid #115e59;
+  background: #19312e;
+  border-left: 3px solid #74e6ca;
   padding: 12px 16px;
   margin: 14px 0;
 }
 
-.timeline p, .timeline .readerControls {
+.timeline p,
+.timeline .readerControls {
   margin: 6px 0 0;
+}
+
+:root {
+  color-scheme: dark;
+  --mono: ui-monospace, "SFMono-Regular", monospace;
+}
+.topbar,
+.workbench {
+  max-width: 1580px;
+}
+.topbar {
+  flex-direction: row;
+  align-items: center;
+}
+.brand,
+.totals {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.brand span {
+  font-size: 14px;
+  color: #a8b4c6;
+  border-left: 1px solid #394350;
+  margin-left: 9px;
+  padding-left: 18px;
+}
+.totals {
+  font: 12px var(--mono);
+  color: #9eafc4;
+  margin-left: auto;
+}
+.workbench {
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 20px;
+}
+.scenarioRail {
+  gap: 3px;
+  padding: 11px;
+}
+.railHeader,
+.panel h2 {
+  letter-spacing: -0.25px;
+  font-weight: 600;
+}
+.railHeader {
+  padding: 13px 8px;
+  color: #9eb0c5;
+  font: 600 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+}
+.railHeader svg,
+.panel h2 svg {
+  color: var(--mint);
+}
+.scenarioButton {
+  border: 1px solid transparent;
+  background: none;
+  color: #c4cfdf;
+  min-height: 39px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px;
+}
+.scenarioButton.active {
+  border-color: #30534f;
+  background: #18322f;
+}
+.scenarioButton small {
+  font: 10px var(--mono);
+  color: #9facbd;
+}
+.scenarioButton.active small {
+  color: var(--mint);
+}
+.scenarioButton:hover,
+.readerControls button:hover {
+  background: #243139;
+}
+.mainGrid {
+  grid-template-rows: auto auto auto;
+  min-width: 0;
+  align-content: start;
+}
+.graphPanel {
+  grid-area: 1/1/2/2;
+  display: flex;
+  flex-direction: column;
+}
+.verdictPanel {
+  grid-area: 1/2/2/3;
+}
+.historyPanel {
+  grid-area: 2/1/3/2;
+}
+.proofPanel {
+  grid-area: 2/2/3/3;
+}
+.edgesPanel {
+  grid-area: 3/1/4/3;
+}
+.panel,
+.scenarioRail {
+  border-radius: 14px;
+  box-shadow: 0 8px 32px #0002;
+}
+.panel h2 {
+  overflow-wrap: anywhere;
+}
+.field {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: 1;
+  min-height: 300px;
+  border-radius: 10px;
+  background: #0a1016;
+  border: 1px solid #233039;
+}
+.depthField {
+  height: 100%;
+}
+.graphSvg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.graphEdge,
+.edgeLabel {
+  pointer-events: auto;
+}
+.graphEdge {
+  opacity: 0.85;
+}
+.graphEdge.selected,
+.graphEdge:hover {
+  opacity: 1;
+}
+.edgeLabel {
+  stroke-linejoin: round;
+  text-anchor: middle;
+  cursor: pointer;
+  fill: #ecf6ff;
+}
+.cycleText {
+  fill: #ffae9d;
+}
+.nodeId {
+  fill: #eaffff;
+}
+.nodeMeta {
+  fill: #9eb2c4;
+}
+.graphLegend span {
+  font-size: 11px;
+}
+.graphLegend i {
+  height: 6px;
+  width: 6px;
+}
+.graphLegend code {
+  font: 600 11px var(--mono);
+}
+.diagnosisAnomaly {
+  padding: 0;
+  background: none;
+  border: none;
+  grid-template-columns: 1fr auto;
+}
+.diagnosisAnomaly span {
+  display: none;
+}
+.diagnosisAnomaly strong {
+  font-size: 23px;
+  letter-spacing: -0.8px;
+}
+.diagnosis p,
+.diagnosisMeta strong,
+.diagnosisLimitations,
+.scenarioDescription {
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.proofEdgeList button,
+.proofEdgeButton {
+  background: #171d25;
+  color: #c3d0dd;
+  border: 1px solid #323b46;
+}
+.proofEdgeList button.selected,
+.proofEdgeButton.selected {
+  background: #312225;
+  color: #ffab96;
+  border-color: #a85d50;
+}
+.proofEdgeFacts {
+  font: 11px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.statusPill.fail strong {
+  color: #ff9988;
+}
+.statusPill.pass strong {
+  color: var(--mint);
+}
+.commandBox,
+.importPanel textarea {
+  background: #0b0f15;
+  color: #b6cad9;
+}
+summary {
+  cursor: pointer;
+  color: #a4b3c4;
+  font-size: 13px;
+}
+details[open] summary {
+  margin-bottom: 10px;
+}
+.reader h2 {
+  letter-spacing: -0.7px;
+}
+.readerControls button[aria-pressed="true"],
+.segmented button.selected,
+.importActions button:first-child {
+  background: var(--mint);
+  color: #09201e;
+  border-color: transparent;
+}
+.readerControls input::placeholder {
+  color: #9fadc0;
+}
+.readerControls button:disabled {
+  opacity: 0.45;
+}
+.reader p {
+  font-size: 15px;
+  color: #c2d0de;
+}
+.timeline {
+  border-radius: 8px;
+  border: 1px solid #2f504a;
+}
+button {
+  transition:
+    background 0.17s,
+    border-color 0.17s;
+}
+:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+@media (max-width: 1150px) {
+  .workbench {
+    grid-template-columns: 1fr;
+  }
+  .scenarioRail:not(.open) {
+    display: none;
+  }
+  .brand span {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .mainGrid {
+    display: flex;
+    flex-direction: column;
+  }
+  .graphPanel {
+    order: -1;
+  }
+  .totals {
+    display: none;
+  }
+  .field {
+    min-height: clamp(205px, 52vw, 376px);
+  }
+  .appShell {
+    padding: 0 12px 24px;
+  }
+  .workbench,
+  .topbar {
+    gap: 10px;
+  }
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topbar {
+    min-height: 66px;
+    margin-bottom: 12px;
+  }
+  .panel {
+    padding: 14px;
+  }
+  .brand h1 {
+    font-size: 22px;
+  }
+  .readerControls input {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal,
+  .fieldGrid {
+    display: none;
+  }
+  .field {
+    background:
+      radial-gradient(circle, #56737c 0.8px, transparent 1px) 0 0/22px 22px,
+      #0d171d;
+  }
+}
+
+.proofEdgeList button .proofEdgeFacts {
+  color: #c4cdda;
+}
+.modePanel {
+  border: none;
+  padding: 0;
+}
+.segmented button {
+  padding: 0 14px;
+  font-size: 13px;
+}
+.motion {
+  position: absolute;
+  z-index: 2;
+  right: 10px;
+  top: 10px;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+  color: #b3c6cc;
+  border: 1px solid #374752;
+  background: #101923;
+}
+.motion:hover {
+  color: var(--mint);
+}
+.field.paused .signal {
+  display: none;
+}
+.edgeKind {
+  justify-self: start;
+}
+.edgeKind.ww {
+  background: #8eabff;
+}
+.edgeKind.prw {
+  background: #ed8cdc;
+}
+.edgeKind.rt {
+  background: #bb9bff;
+}
+.readerControls button:hover:not(:disabled) {
+  border-color: #64c1b0;
+}
+.readerControls button[aria-pressed="true"]:hover {
+  background: #98fce3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion {
+    display: none;
+  }
+}
+@media (max-width: 1260px) {
+  .brand span {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  .totals {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .topbar {
+    flex-wrap: wrap;
+    padding: 14px 0;
+  }
+  .modePanel {
+    order: 3;
+    margin: 0;
+    width: 100%;
+  }
+  .diagnosisGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .graphNode {
+    stroke-width: 2.5;
+  }
+  .nodeId {
+    font-size: 22px;
+  }
+  .nodeMeta {
+    font-size: 16px;
+  }
+  .edgeLabel {
+    font-size: 20px;
+  }
+  .motion {
+    width: 28px;
+    height: 28px;
+    top: 5px;
+    right: 5px;
+  }
+}
+
+:root {
+  --mint: #eee;
+  background: #080808;
+  color: #ededed;
+}
+.appShell {
+  background: #080808;
+  padding: 0 4vw 48px;
+  letter-spacing: -0.015em;
+}
+.workbench,
+.topbar {
+  max-width: 1440px;
+}
+.topbar {
+  min-height: 74px;
+  border-bottom: 1px solid #232323;
+  margin-bottom: 0;
+  gap: 24px;
+}
+.brand {
+  gap: 7px;
+}
+.brand h1 {
+  font-weight: 600;
+  letter-spacing: -1.1px;
+  font-size: 23px;
+}
+.chooser,
+.importTrigger,
+.closeDrawer {
+  border: none;
+  background: none;
+  font-size: 14px;
+  color: #bababa;
+  padding: 8px 0;
+}
+.chooser {
+  border-left: 1px solid #303030;
+  padding: 0 0 0 24px;
+}
+.chooser span {
+  margin-left: 5px;
+}
+.chooser:hover,
+.closeDrawer:hover {
+  color: white;
+}
+.importTrigger {
+  background: #eee;
+  color: #111;
+  border-radius: 30px;
+  padding: 10px 18px;
+  font-weight: 550;
+}
+.importTrigger:hover {
+  background: #ccc;
+}
+.modePanel {
+  margin: 0 0 0 auto;
+}
+.segmented {
+  border-radius: 24px;
+  background: #151515;
+  border: 1px solid #252525;
+  padding: 3px;
+  grid-template-columns: auto auto;
+}
+.segmented button {
+  color: #aaa;
+  font-weight: 450;
+  border-radius: 22px;
+  min-height: 30px;
+}
+.modePanel .segmented button.selected {
+  background: #303030;
+  box-shadow: none;
+  color: white;
+}
+.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: #101010;
+  width: min(355px, 94vw);
+  max-height: 100dvh;
+  height: 100dvh;
+  overscroll-behavior: contain;
+}
+.drawer::backdrop {
+  background: #0009;
+  backdrop-filter: blur(8px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.drawer .scenarioRail {
+  border: 0;
+  padding: 22px;
+  background: none;
+  box-shadow: none;
+  filter: grayscale(1);
+}
+.closeDrawer {
+  position: absolute;
+  right: 30px;
+  top: 16px;
+  font-size: 26px;
+  z-index: 1;
+}
+.workbench {
+  display: block;
+}
+.contextLine,
+.contextLine > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.contextLine {
+  padding: 38px 0 28px;
+  justify-content: space-between;
+}
+.contextName {
+  font-size: clamp(26px, 2.7vw, 44px);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+.outcome {
+  color: #aaa;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.outcome:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #fa805f;
+  box-shadow: 0 0 14px #ff805688;
+}
+.outcome.pass:before {
+  background: #84e9bd;
+  box-shadow: none;
+}
+.contextLine .totals {
+  font: 13px system-ui;
+  color: #929292;
+  letter-spacing: 0;
+  gap: 10px;
+}
+.totals b {
+  color: #666;
+}
+.mainGrid {
+  grid-template-columns: minmax(0, 1.95fr) minmax(324px, 1fr);
+  gap: 36px;
+}
+.panel {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border: none;
+  background: none;
+  filter: grayscale(1);
+  font-weight: 400;
+}
+.panel h2 {
+  margin: 0;
+  padding: 0 0 16px;
+  border: 0;
+  font-size: 15px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  color: #d6d6d6;
+}
+.panel h2 svg,
+.diagnosisAnomaly span,
+.diagnosisAnomaly code {
+  display: none;
+}
+.graphPanel h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.graphPanel .field {
+  border-radius: 18px;
+  border: 1px solid #252525;
+  background: #101010;
+  min-height: clamp(350px, 31vw, 530px);
+}
+.depthField {
+  background:
+    radial-gradient(#ffffff24 0.85px, transparent 1px) 0 0/22px 22px,
+    radial-gradient(ellipse at 62% 55%, #232323 0%, #101010 60%, #0c0c0c);
+}
+.field.paused {
+  background: #101010;
+}
+.graphNode {
+  fill: #171717;
+  stroke: #dadada;
+  stroke-width: 1.15;
+  filter: drop-shadow(0 0 18px #ffffff18);
+}
+.orbit {
+  stroke: #ffffff29;
+  fill: none;
+  stroke-width: 1;
+}
+.nodeId {
+  font: 500 20px system-ui;
+  letter-spacing: -1px;
+}
+.nodeMeta {
+  font: 11px var(--mono);
+}
+.graphEdge {
+  stroke-width: 1.25;
+}
+.graphEdge.cycle {
+  stroke-width: 1.8;
+}
+.graphEdge.selected,
+.graphEdge:hover {
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 7px #fff9);
+}
+.edgeLabel {
+  font: 500 13px var(--mono);
+  stroke: #171717;
+  stroke-width: 9px;
+}
+.signal {
+  filter: drop-shadow(0 0 5px white);
+}
+.graphLegend {
+  gap: 10px;
+  margin: 16px 0;
+}
+.graphLegend span {
+  color: #999;
+  font-weight: 400;
+}
+.graphLegend i {
+  display: none;
+}
+.graphLegend code {
+  color: #eee;
+  font-weight: 500;
+}
+.graphPanel .selectedEdge {
+  background: none;
+  border: 0;
+  border-top: 1px solid #252525;
+  padding: 16px 0 0;
+  border-radius: 0;
+  line-height: 1.5;
+}
+.verdictPanel {
+  padding: 4px 0 0;
+}
+.verdictPanel h2 {
+  font-size: 13px;
+  color: #939393;
+  font-weight: 400;
+}
+.diagnosisGrid {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.diagnosis {
+  gap: 17px;
+}
+.diagnosisAnomaly {
+  display: none;
+}
+.statusPill,
+.statusPill.fail,
+.statusPill.pass,
+.statusPill.not-evaluated {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.statusPill span,
+.diagnosisMeta span {
+  font: 400 13px system-ui;
+  text-transform: none;
+  color: #999;
+}
+.statusPill strong,
+.statusPill.fail strong,
+.statusPill.pass strong {
+  color: #eee;
+  font-size: 14px;
+  font-weight: 500;
+}
+.diagnosis p {
+  font-size: 16px;
+  color: #ddd;
+  line-height: 1.55;
+}
+.diagnosisMeta {
+  display: flex;
+  gap: 12px;
+}
+.proofEdgeList {
+  gap: 0;
+  border-block: 1px solid #282828;
+}
+.proofEdgeList button,
+.proofEdgeList button.selected {
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: #ddd;
+  padding: 17px 10px 17px 16px;
+  position: relative;
+}
+.proofEdgeList button + button {
+  border-top: 1px solid #262626;
+}
+.proofEdgeList button.selected:before {
+  position: absolute;
+  content: "";
+  left: 0;
+  top: 20%;
+  height: 60%;
+  width: 2px;
+  background: #fff;
+}
+.proofEdgeList button:hover {
+  background: #141414;
+}
+.proofEdgeList button .proofEdgeFacts,
+.proofEdgeList button.selected .proofEdgeFacts {
+  font: 13px/1.55 var(--mono);
+  color: #999;
+}
+.proofEdgeList button.selected .proofEdgeFacts {
+  color: #eee;
+}
+.historyPanel,
+.proofPanel,
+.edgesPanel {
+  padding-top: 22px;
+  border-top: 1px solid #282828;
+}
+.historyRow,
+.historyRow.header,
+.edgeRow,
+.edgeRow.header,
+.cycleCard,
+.notesBox,
+.orderWitness,
+.timeline,
+.readerStats,
+.selectedEdge,
+.predicateProofBlock {
+  background: #101010;
+  border-color: #292929;
+  box-shadow: none;
+}
+.historyRow.header,
+.edgeRow.header {
+  color: #999;
+}
+.opChip,
+.proofEdgeButton,
+.readerControls button,
+.readerControls input {
+  border-radius: 7px;
+  font-weight: 450;
+}
+.reader {
+  padding-bottom: 48px;
+}
+.reader h2 {
+  font-size: 22px;
+}
+.readerControls button {
+  border-radius: 22px;
+  padding: 8px 17px;
+}
+.readerControls button[aria-pressed="true"] {
+  background: white;
+}
+@media (max-width: 1000px) {
+  .mainGrid {
+    gap: 22px;
+  }
+  .appShell {
+    padding-inline: 20px;
+  }
+}
+@media (max-width: 850px) {
+  .mainGrid {
+    display: flex;
+  }
+  .graphPanel .field {
+    min-height: clamp(210px, 55vw, 390px);
+  }
+  .contextLine {
+    padding: 24px 0 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .contextLine .totals {
+    margin: 0;
+    font-size: 12px;
+  }
+}
+@media (max-width: 680px) {
+  .appShell {
+    padding-inline: 15px;
+  }
+  .topbar {
+    gap: 12px;
+    padding: 16px 0;
+  }
+  .brand h1 {
+    font-size: 21px;
+  }
+  .chooser {
+    padding-left: 12px;
+    font-size: 13px;
+  }
+  .importTrigger {
+    margin-left: auto;
+    font-size: 12px;
+    padding: 9px 12px;
+  }
+  .modePanel {
+    width: 100%;
+  }
+  .contextLine {
+    display: block;
+  }
+  .contextLine .totals {
+    margin-top: 10px;
+  }
+  .edgeLabel {
+    font-size: 19px;
+  }
+  .nodeMeta {
+    font-size: 15px;
+  }
+  .nodeId {
+    font-size: 23px;
+  }
+  .graphLegend {
+    margin: 12px 0;
+    gap: 6px 10px;
+  }
+  .graphPanel .selectedEdge {
+    grid-template-columns: auto 1fr;
+  }
+  .graphPanel .selectedEdge > span:last-child,
+  .graphPanel .selectedEdge .predicateProofBlock {
+    grid-column: 1/-1;
+  }
 }

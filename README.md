@@ -4,14 +4,17 @@
 
 [Try the 12,001-transaction example](https://taz33m.github.io/isotrace/#chain) · [Open the workbench](https://taz33m.github.io/isotrace/) · [Paper](paper/isotrace.pdf) · [Video](https://youtu.be/C0MLM3jucMY)
 
+[![Write skew in the IsoTrace workbench](assets/workbench.png)](https://taz33m.github.io/isotrace/)
+
+## One stale read
+
 T1 changes a gate from 0 to 1. Each transaction passes its output to the next. At the end of the chain, T12000 reads the gate.
 
 - **It reads 1 from T1.** The entire chain fits in serial order.
 - **It reads 0 from T0.** The read must come before T1’s write. The other 11,999 dependencies put it after T1. No order works.
 
-[![IsoTrace highlighting the read of gate from T0 and T1’s conflicting write](assets/chain.png)](https://taz33m.github.io/isotrace/#chain)
 
-Switch between the two reads, step through the cycle, or filter **All dependencies** by transaction ID, edge ID, key or kind. For your own history, paste JSON into **Custom History** and choose **Analyze JSON**. Analysis runs in your browser.
+Open [One stale read](https://taz33m.github.io/isotrace/#chain) to switch between the two reads, step through the cycle, or filter **All dependencies** by transaction ID, edge ID, key or kind. For your own history, choose **Import JSON**, paste your history and choose **Analyze JSON**. Analysis runs in your browser.
 
 ## When the clock changes the verdict
 
@@ -337,4 +340,4 @@ Non-claims:
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+IsoTrace uses the [MIT license](LICENSE). The workbench embeds [Canvas UI Grid](https://canvasui.dev/components/grid) by David Haz under its [MIT + Commons Clause terms](public/canvas-ui-license.md).

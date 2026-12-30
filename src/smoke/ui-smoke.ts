@@ -238,6 +238,14 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByTestId("app-shell").waitFor({ state: "visible", timeout: 10_000 });
   await page.getByRole("heading", { name: "IsoTrace" }).waitFor({ state: "visible" });
 
+  const paths = await page.locator(".graphEdge").evaluateAll(nodes => nodes.map(node => node.getAttribute("d")));
+  if (paths.length !== 8 || new Set(paths).size !== paths.length) throw new Error("Write skew must expose eight distinct edge paths");
+  await page.getByRole("button", {name:"Pause animation"}).click();
+  await page.getByRole("button", {name:"Play animation"}).click();
+  await page.getByRole("button", {name:"Scenarios"}).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({state:"hidden"});
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByTestId("scenario-serial_stock_decrement").click();
   await page.getByRole("heading", { name: "serial_stock_decrement" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "Valid serial history" }).waitFor({ state: "visible" });
@@ -248,6 +256,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByTestId("history-order-rank-T2").filter({ hasText: "#3 witness" }).waitFor({ state: "visible" });
   await page.getByTestId("graph-order-rank-T0").filter({ hasText: "#1" }).waitFor({ state: "visible" });
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByTestId("scenario-strict_serial_handoff").click();
   await page.getByRole("heading", { name: "strict_serial_handoff" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "Valid serial history" }).waitFor({ state: "visible" });
@@ -255,6 +264,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByTestId("order-witness").filter({ hasText: "strict-serializable" }).waitFor({ state: "visible" });
   await page.getByTestId("order-witness-step-T2").filter({ hasText: "#3 T2" }).waitFor({ state: "visible" });
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByTestId("scenario-write_skew_doctors").click();
   await page.getByRole("heading", { name: "write_skew_doctors" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "Write skew" }).waitFor({ state: "visible" });
@@ -295,6 +305,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
     throw new Error(`UI smoke expected graph edge ${selectedEdgeId} to be selected`);
   }
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByTestId("scenario-phantom_predicate_cycle").click();
   await page.getByRole("heading", { name: "phantom_predicate_cycle" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "Explicit predicate phantom" }).waitFor({ state: "visible" });
@@ -310,6 +321,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   }
   await page.getByTestId("selected-edge").filter({ hasText: selectedPredicateEdgeId }).filter({ hasText: "prw" }).waitFor({ state: "visible" });
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByTestId("scenario-composite_predicate_delete_cycle").click();
   await page.getByRole("heading", { name: "composite_predicate_delete_cycle" }).waitFor({ state: "visible" });
   await page.getByTestId("verdict-panel").filter({ hasText: "Explicit predicate phantom" }).waitFor({ state: "visible" });
@@ -327,6 +339,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByTestId("selected-edge").filter({ hasText: "Before: source=returnedRows; matches=true" }).waitFor({ state: "visible" });
   await page.getByTestId("selected-edge").filter({ hasText: "After: source=delete; matches=false; row=null" }).waitFor({ state: "visible" });
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByRole("button", { name: /One stale read/ }).click();
   await page.getByTestId("selected-edge").filter({ hasText: "T12000 -> T1" }).waitFor();
   await page.getByRole("button", { name: "Next →" }).click();
@@ -339,6 +352,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByLabel("Filter dependencies").fill("missing-key");
   await page.getByText("No matches", { exact: true }).waitFor();
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByRole("button", { name: /Realtime order/ }).click();
   await page.getByText("11,999 direct realtime edges").waitFor();
   await page.getByRole("button", { name: "Jump to anti-dependency" }).click();
@@ -348,6 +362,7 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByRole("button", { name: "Enforce realtime" }).click();
   await page.getByTestId("time-result").filter({ hasText: "closes a cycle" }).waitFor();
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByRole("button", {name:/Two waves/}).click();
   await page.getByText("36,000,000 realtime pairs · 12,000 internal links").waitFor();
   const lookup = page.getByLabel("Find realtime predecessors");
@@ -364,11 +379,13 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByRole("button", {name:"Ignore realtime"}).click();
   await page.getByTestId("time-result").filter({hasText:"A serial order exists"}).waitFor();
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByRole("button",{name:/Shared key/}).click();
   await page.getByTestId("selected-edge").filter({hasText:"T1 -> T6001"}).waitFor();
   await page.getByRole("button",{name:/Follow next write/}).click();
   await page.getByTestId("selected-edge").filter({hasText:"T6001 -> T6002"}).waitFor();
 
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByRole("button",{name:/Shared predicate/}).click();
   await page.getByText("36,000,000 predicate conflicts · 6,000 stored proofs").waitFor();
   await page.getByLabel("Filter dependencies").fill("T5999");
@@ -385,9 +402,11 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
       { id: "T1", begin: 1, commit: 2, ops: [{ type: "read", key: "x", value: 0, from: "T0" }] },
     ],
   };
+  await page.getByRole("button", {name:"Import JSON"}).click();
   await page.getByTestId("custom-history-input").fill(JSON.stringify(validHistory, null, 2));
   await page.getByTestId("analyze-custom-history").click();
   await page.getByRole("heading", { name: "ui_smoke_custom" }).waitFor({ state: "visible" });
+  await page.getByRole("button", {name:"Scenarios"}).click();
   await page.getByTestId("scenario-custom").waitFor({ state: "visible" });
 
   await page.getByTestId("custom-history-input").fill("{");
