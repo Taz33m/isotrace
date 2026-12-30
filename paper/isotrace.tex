@@ -1,158 +1,295 @@
-\documentclass[10pt]{article}
-
+\documentclass[11pt,letterpaper]{article}
 \usepackage[T1]{fontenc}
-\usepackage[margin=0.82in]{geometry}
-\usepackage{array}
-\usepackage{hyperref}
-
-\title{\textbf{IsoTrace: Explaining Transaction Isolation Failures\\with Dependency Graph Witnesses}}
-\author{Tazeem Mahashin\footnote{Rensselaer Polytechnic Institute.}}
-\date{May 2, 2026}
-
+\usepackage[margin=0.92in,top=0.95in,bottom=0.95in,headheight=15pt]{geometry}
+\usepackage{newtxtext,newtxmath,microtype,booktabs,tabularx,graphicx,tikz,fancyhdr}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{HTML}{15212D}
+\definecolor{accent}{HTML}{006D67}
+\definecolor{muted}{HTML}{475966}
+\definecolor{wash}{HTML}{EFF6F5}
+\definecolor{warm}{HTML}{B84923}
+\usepackage[colorlinks=true,urlcolor=accent,linkcolor=accent,citecolor=accent,pdftitle={IsoTrace: Compact witnesses for transaction histories with fixed version order},pdfauthor={Tazeem Mahashin}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries IsoTrace\quad\color{muted}\mdseries Transaction isolation}
+\fancyhead[R]{\sffamily\small\color{muted}Systems research report\enspace /\enspace 2026}
+\fancyfoot[L]{\small\sffamily\color{muted}Mahashin\quad /\quad \href{https://github.com/Taz33m/isotrace}{github.com/Taz33m/isotrace}}
+\fancyfoot[R]{\sffamily\small\bfseries\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\setlength\parindent{0pt}\setlength\parskip{5.2pt}
+\setlength{\emergencystretch}{1em}
+\newcommand{\sect}[2]{\par\noindent{\sffamily\bfseries\LARGE\color{accent}#1\quad\color{ink}#2\par}\vspace{4pt}}
+\newcommand{\sub}[1]{\par\vspace{4pt}{\sffamily\large\bfseries #1\par}\nopagebreak}
+\newcommand{\captn}[2]{{\small\color{muted}\textbf{\color{accent}#1.} #2\par}}
+\newcommand{\tagline}[1]{{\color{accent}\sffamily\small\bfseries #1\par}}
 \newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\repo}[2]{\href{https://github.com/Taz33m/isotrace/blob/557220d/#1}{#2}}
+\newcommand{\rt}{\mathsf{rt}}
+\newcommand{\rw}{\mathsf{rw}}
+\newcommand{\ww}{\mathsf{ww}}
+\newcommand{\prw}{\mathsf{prw}}
+\renewcommand{\arraystretch}{1.15}
+\begin{document}\color{ink}
+\thispagestyle{fancy}
+{\sffamily\bfseries\fontsize{27}{31}\selectfont IsoTrace\par}
+{\sffamily\fontsize{21}{25}\selectfont Compact witnesses for transaction histories\\with fixed version order\par}
+\vspace{3pt}
+\textbf{Tazeem Mahashin}\hfill{\small Rensselaer Polytechnic Institute}\\
+{\small\color{muted}Technical report, revised edition\hfill Engine revision \repo{src/core/analyzer.ts}{\texttt{557220d}}}
+\vspace{5pt}
+\hrule
+\sub{Abstract}
+A serial order can be cheap to describe and expensive to check. If 800 transactions finish before another 800 start, a checker that represents every necessary transaction pair builds 640,000 real-time edges. None is transitively redundant on those vertices. Yet one additional vertex and 1,600 links express the same constraint.
 
-\begin{document}
-\maketitle
+We study how far this observation extends in IsoTrace, a checker for histories with explicit read sources, fixed version order and supplied predicate evidence. Three representations exploit different structure: nested prefixes of completed transactions, chains of versions, and equivalent predicate readers. We prove which transformations preserve reachability and which preserve only the existence of a feasible order. We also describe how to recover witnesses over the original transactions.
 
-\begin{abstract}
-IsoTrace is a bounded isolation-analysis workbench for explicit transaction histories. It answers a narrow systems question: given a history with read provenance and modeled predicate evidence, can the artifact reconstruct dependency edges, decide whether a serial order exists, and explain any failure as a concrete witness? The current implementation builds dependency graphs with write-write (\code{ww}), write-read (\code{wr}), read-write anti-dependency (\code{rw}), predicate-read/write anti-dependency (\code{prw}), and realtime (\code{rt}) edges. It then extracts deterministic cycle witnesses or, for clean histories, deterministic order witnesses. The artifact emits conservative semantic verdicts for supported cases: write skew, strict stale read, generic dependency cycle, valid serial history, aborted-write handling, and explicit predicate phantom-style failures. Evidence is preserved across fixture contracts, JSON schemas, report envelopes, command-line output, a browser workbench, UI smoke checks, and artifact validation. The claims here are intentionally bounded: IsoTrace does not connect to live databases, does not implement a general SQL parser, does not infer missing database snapshots or ranges, and does not claim full Elle compatibility, full Adya anomaly coverage, or database certification.
-\end{abstract}
+Across seven fresh processes per configuration, the two-wave case above fell from a median 238.5 to 10.6\,ms. On a shared key of the same size, median peak process memory fell from 717 to 76\,MiB. The benefit depends on the evidence. At 800 transactions, replacing identical predicates with distinct thresholds that match the same rows increased stored proofs from 400 to 160,000. An independent permutation oracle agreed on all 4,800 decisions in a bounded mixed workload. These results concern synthetic histories and the stated constraint model.
 
-\section{Research Question and Contributions}
-
-The artifact asks: given an explicit transaction history with read provenance and predicate evidence, can IsoTrace reconstruct dependency edges, identify whether a serial order exists, and explain the failure as a concrete witness?
-
-This question is smaller than database certification and larger than a dashboard over traces. The hard object is the dependency graph. A history may look locally plausible: each read names a value, each write names a key, and each predicate read returns a row set. The isolation failure only becomes visible when the analyzer connects read-from facts, version order, realtime order, and modeled predicate membership changes into a graph. A directed cycle in that graph is the reason no serial order can satisfy all observed facts.
-
-IsoTrace contributes four artifact mechanisms.
-
-\begin{enumerate}
-\item A runtime and schema-validated explicit history model for point reads, writes, timestamps, transaction status, and modeled predicate reads.
-\item A deterministic dependency graph builder that constructs \code{ww}, \code{wr}, \code{rw}, \code{prw}, and \code{rt} edges without inventing facts absent from the input.
-\item A verdict layer that maps graph evidence into bounded isolation diagnoses and exposes implicated transactions, proof edges, explanations, limitations, and inspection hints.
-\item A reproducibility path: checked-in fixtures, fixture contracts, JSON report envelopes, CLI proof output, UI smoke, and an artifact checker that catches drift.
-\end{enumerate}
-
-\paragraph{Claims and non-claims.}
-IsoTrace claims that the current implementation reconstructs the supported edge classes from explicit histories and explains supported cycle shapes as bounded verdicts. It claims that the seven checked-in fixtures and their expected contracts are reproducible through the listed commands. It does not claim to observe real database executions, certify database implementations, infer omitted rows, parse general SQL, or implement the full anomaly taxonomies associated with Elle or Adya-style theory.
-
-\section{History Model}
-
-IsoTrace histories are local JSON artifacts. A transaction has an identifier, optional begin and commit times, optional status, and a list of operations. A point read records a key, value, and \code{from} transaction. The \code{from} field is not optional evidence: it states which committed transaction version the read observed. A write records a key and value. The v1 model accepts one write per key per transaction, rejects ambiguous read provenance, and rejects mixed explicit and missing commit times among non-initial committed transactions.
-
-This design trades breadth for inspectability. IsoTrace does not infer read-from relationships from values alone. If two transactions wrote the same value, the history still must say which transaction a read observed. Likewise, \code{T0} is treated as an initial seed transaction when present; non-initial committed transactions are ordered either by numeric commit time or by fixture order, but not by a mixture of both. These choices make the resulting graph reproducible rather than heuristic.
-
-Predicate reads are explicit operations rather than parsed SQL queries. A predicate read names a table, a predicate object, and the returned rows. Supported predicates are leaf comparisons over a column, plus composite \code{all}, \code{any}, and \code{not} predicates. Relational write metadata may name a table, row id, mutation kind, prior row, post row, and fields. This metadata is used only when it is supplied and evaluable. Missing or unknown predicate membership does not produce a \code{prw} edge.
-
-\section{Dependency Graph and Verdict Engine}
-
-The graph builder creates one node per committed participating transaction. Aborted transactions do not participate in cycle evidence, although the verdict layer can report that an aborted write was ignored when that is the meaningful outcome. The supported edge kinds are:
-
-\begin{itemize}
-\item \code{ww}: version order between committed writes to the same key.
-\item \code{wr}: a committed transaction reads a version written by another committed transaction.
-\item \code{rw}: a transaction read an older version before another transaction wrote a later version to the same key.
-\item \code{prw}: a predicate read observed a row-membership state before another transaction changed membership of a modeled row.
-\item \code{rt}: strict-serializability realtime order, included only when strict mode is evaluated.
-\end{itemize}
-
-Serializability is evaluated from dependency cycles without treating realtime-only order as a serializability anomaly. Strict serializability includes realtime evidence when strict mode and timestamps are present. For acyclic graphs, IsoTrace reports a deterministic topological order witness. For cyclic graphs, it extracts a deterministic cycle witness and records the proof edge sequence. This witness is the central product surface: the CLI prints it, the JSON report contains it, and the workbench lets the user select the corresponding edge.
-
-The verdict layer maps graph evidence to conservative labels. A two-transaction \code{rw}/\code{rw} cycle is reported as write skew. A cycle involving realtime and read/write evidence under strict mode is reported as strict stale read. A cycle containing \code{prw} is reported as an explicit predicate phantom-style dependency. Other supported dependency cycles fall back to a generic dependency-cycle label. Clean histories receive a valid serial history verdict with an order witness. Aborted-write examples can receive an aborted-write ignored verdict when ignored aborted state is the important evidence.
-
-\section{Predicate-Read Phantom Evidence}
-
-The predicate model exists to make one narrow class of phantom-style evidence inspectable without pretending to be a database snapshot engine. A \code{prw} edge is added when a committed predicate reader and a committed writer touch the same table, the writer supplies enough row evidence, and the modeled row's membership changes with respect to the reader's predicate. If membership is unknown, IsoTrace skips the edge and records bounded notes rather than inventing a missing row.
-
-Figure~\ref{fig:phantom} shows the implemented \code{phantom\_predicate\_cycle} fixture. The initial seed contains alice with \code{on\_call=true} and bob with \code{on\_call=false}. Transaction \code{T1} predicate-reads doctors where \code{on\_call=true}, returns alice, and updates bob to \code{on\_call=true}. Transaction \code{T2} predicate-reads doctors where \code{on\_call=false}, returns bob, and updates alice to \code{on\_call=false}. Each transaction changes membership in the predicate result observed by the other. The resulting proof cycle is \code{T1 -> T2} on \code{doctors/alice} and \code{T2 -> T1} on \code{doctors/bob}.
-
-\begin{figure}[t]
-\centering
-\fbox{\begin{minipage}{0.88\linewidth}
-\centering
-\begin{tabular}{>{\raggedright\arraybackslash}p{0.34\linewidth} c >{\raggedright\arraybackslash}p{0.34\linewidth}}
-\textbf{T1} & & \textbf{T2} \\
-predicate-read \code{doctors} where \code{on\_call=true}; returns alice
-& \begin{tabular}{c}\code{prw}\\\code{doctors/alice}\\$\longrightarrow$\end{tabular} &
-write alice \code{on\_call=false} \\
-write bob \code{on\_call=true}
-& \begin{tabular}{c}\code{prw}\\\code{doctors/bob}\\$\longleftarrow$\end{tabular} &
-predicate-read \code{doctors} where \code{on\_call=false}; returns bob
-\end{tabular}
-\end{minipage}}
-\caption{The implemented predicate phantom fixture. The proof depends on supplied predicate rows and row-update evidence. It is not SQL range inference and not a database snapshot reconstruction.}
-\label{fig:phantom}
-\end{figure}
-
-For \code{prw} edges, IsoTrace records structured predicate proof rows. The proof contains table, row id, predicate, mutation, before-membership, after-membership, row evidence, and source labels such as returned rows, fields, row-before, row-after, delete, or none. In the CLI, this appears as compact before/after lines. In JSON reports and the UI, it remains structured so downstream tooling can audit the same fact without scraping prose.
-
-\section{Evaluation and Artifact Proof}
-
-The current artifact proof is a bounded regression and reproducibility surface, not a statistical performance study. The fixture manifest contains seven fixtures. Each fixture has an expected verdict contract, reproduction command, edge-kind expectation, cycle count or order witness, and status. The artifact checker validates fixture coverage, fixture contracts, examples, generated fixture reports, CLI JSON reports, fixture catalog output, and the CI workflow.
-
-\begin{table}[t]
-\centering
-\scriptsize
-\begin{tabular}{|>{\raggedright\arraybackslash}p{0.22\linewidth}|>{\raggedright\arraybackslash}p{0.22\linewidth}|>{\centering\arraybackslash}p{0.1\linewidth}|>{\raggedright\arraybackslash}p{0.18\linewidth}|>{\centering\arraybackslash}p{0.07\linewidth}|}
-\hline
-\textbf{Fixture} & \textbf{Anomaly label} & \textbf{Edges} & \textbf{Witness} & \textbf{Status} \\
-\hline
-\begin{tabular}[t]{@{}l@{}}\code{aborted\_}\\\code{write\_}\\\code{ignored}\end{tabular} & \code{aborted-write-ignored} & -- & order \code{T0 -> T2} & pass \\
-\hline
-\begin{tabular}[t]{@{}l@{}}\code{composite\_}\\\code{predicate\_}\\\code{delete\_}\\\code{cycle}\end{tabular} & \code{predicate-dependency-cycle} & \code{prw/prw} & cycle 1 & fail \\
-\hline
-\begin{tabular}[t]{@{}l@{}}\code{serial\_}\\\code{stock\_}\\\code{decrement}\end{tabular} & \code{valid-serial-history} & -- & order \code{T0 -> T1 -> T2} & pass \\
-\hline
-\begin{tabular}[t]{@{}l@{}}\code{stale\_}\\\code{read\_}\\\code{strict}\end{tabular} & \code{strict-stale-read} & \code{rt/rw} & cycle 1 & fail \\
-\hline
-\begin{tabular}[t]{@{}l@{}}\code{strict\_}\\\code{serial\_}\\\code{handoff}\end{tabular} & \code{valid-serial-history} & -- & order \code{T0 -> T1 -> T2} & pass \\
-\hline
-\begin{tabular}[t]{@{}l@{}}\code{phantom\_}\\\code{predicate\_}\\\code{cycle}\end{tabular} & \code{predicate-dependency-cycle} & \code{prw/prw} & cycle 1 & fail \\
-\hline
-\begin{tabular}[t]{@{}l@{}}\code{write\_}\\\code{skew\_}\\\code{doctors}\end{tabular} & \code{write-skew} & \code{rw/rw} & cycle 1 & fail \\
-\hline
-\end{tabular}
-\caption{Fixture evidence from \code{fixtures/manifest.json}. These are bounded expectations for checked-in synthetic fixtures, not empirical database results.}
-\label{tab:fixtures}
-\end{table}
-
-The verified product check currently reports 86 passing tests. These tests cover graph behavior, analyzer contracts, verdict stability, predicate evaluation and exclusion, report stability, SQL trace import constraints, CLI behavior, artifact validation, and UI smoke. The browser smoke verifies that the workbench loads, fixture selection works, custom JSON import works, invalid histories render validation errors, valid histories show order witnesses, and predicate-cycle fixtures expose selectable proof edges.
-
-The benchmark command is intentionally treated as a smoke check. It constructs generated serial histories at increasing sizes and reports local wall-clock times for graph construction and cycle search. The paper does not use those times as performance claims. Their role is to keep a reproducible benchmark command alive and catch gross regressions in the product proof loop.
-
-\section{Workbench Surface}
-
-The browser workbench is subordinate to the analyzer. Its purpose is to expose the technical object: selected history, semantic verdict, dependency graph, edge table, cycle witness, selected-edge details, validation notes, and order witnesses for clean histories. It also accepts pasted custom history JSON and runs the same analyzer path as the CLI.
-
-The most important workbench behavior is edge-centered inspection. A verdict proof edge can be selected; the graph, history rows, operation chips, edge table, and selected-edge panel all reflect that edge. For predicate edges, the selected-edge panel shows predicate row evidence, including before and after membership. This makes the hard part visible: the user can inspect not only that a cycle exists, but which modeled fact caused an edge to exist.
-
-The command-line interface remains the stronger reproducibility surface. It can validate a history, print a human proof, emit a JSON report envelope, list fixture contracts, parse the constrained annotated SQL trace format, and fail with status 2 when \code{--fail-on-violation} finds an anomaly. The UI is useful for demo legibility; the CLI and report envelopes are the stable artifact record.
-
-\section{Limitations}
-
-The limitations are part of the artifact's credibility.
-
-\begin{itemize}
-\item IsoTrace analyzes explicit histories. It does not run workloads against a database.
-\item There is no live database adapter and no certification of database behavior.
-\item The SQL trace importer is deliberately constrained annotated syntax, not a general SQL parser.
-\item Predicate phantom-style evidence is limited to supplied predicate objects, returned rows, and modeled insert/update/delete row evidence.
-\item IsoTrace does not infer missing rows, database snapshots, ranges, joins, SQL expressions, or isolation behavior not represented in the input.
-\item The verdict labels are conservative and do not claim full Elle compatibility, full Adya anomaly coverage, or complete anomaly taxonomy coverage.
-\item Fixtures are synthetic and deterministic. They are product proof fixtures, not production traces.
-\item Benchmark timings are local smoke measurements and are not hardware-independent performance results.
-\end{itemize}
-
-\section{Reproducibility Notes}
-
-The public commands are the reproduction interface. \code{npm run check} runs typechecking, tests, artifact checks, production build, and benchmark smoke. \code{npm run smoke:ui} runs CLI proof checks and a headless browser smoke when a browser backend is available. \code{npm run demo}, \code{npm run demo:strict}, and \code{npm run demo:phantom} print the core write-skew, strict stale-read, and explicit predicate phantom examples. \code{npm run artifacts:check} validates fixture contracts and report schemas.
-
-The strongest single demo command is:
+\sub{1\quad The cost of explaining an order}
+Consider a flag initially set to zero. Writer $W$ sets it to one. Reader $R$ later sees the initial version. If the checker ignores time, $R$ can precede $W$. If $W$ already finished when $R$ began, that same explanation is impossible. A useful diagnostic should show the two facts in conflict, even when the checker used an auxiliary vertex to represent millions of other facts.
 
 \begin{center}
-\code{npm run demo:phantom}
+\begin{tikzpicture}[>=Stealth,font=\small\sffamily]
+\node[draw=ink,rounded corners=3pt,minimum width=25mm,minimum height=9mm] (w) at (0,0) {$W$ writes 1};
+\node[draw=ink,rounded corners=3pt,minimum width=25mm,minimum height=9mm] (r) at (10,0) {$R$ reads 0};
+\draw[->,accent,thick] (w.east) to[bend left=14] node[above]{time requires $W$ before $R$} (r.west);
+\draw[->,warm,thick] (r.west) to[bend left=14] node[below]{the read requires $R$ before $W$} (w.east);
+\end{tikzpicture}
 \end{center}
+\captn{Figure 1}{One history, two verdicts. The real-time constraint closes the cycle. The initial writer and its outgoing edges are omitted. \href{https://taz33m.github.io/isotrace/\#strict}{Run the example}.}
 
-It prints \code{Result: VIOLATION}, \code{Anomaly: Explicit predicate phantom [predicate-dependency-cycle]}, implicated transactions \code{T1, T2}, proof edges \code{e3 -> e4 (prw -> prw)}, and before/after predicate row evidence. This is the compact artifact loop: explicit history in, graph proof out, bounded non-claims preserved.
+The central question is whether a smaller graph can decide the same ordering problem and return an independently checkable explanation. We separate these two obligations throughout. A reduced graph can correctly reject an input while offering a different path, a different anomaly label or fewer explicit edges than an expanded graph.
 
+\newpage
+\sect{2}{What the checker decides}
+Let $V$ contain the committed transactions, with an optional seed $T_0$ supplying initial versions. Each transaction has a unique identifier and an ordered list of operations. Each writer installs at most one version of each key. Each point read names its source transaction and the value it observed. Validation checks the source, key and value, rejects ambiguous duplicate writes and excludes aborted transactions. An own-write read must follow its write in operation order.
+
+The checker orders non-seed writers by unique commit timestamps, or by input position if all such timestamps are absent. The seed comes first in each version chain it participates in. In strict mode every non-seed transaction has a finite begin time $b_i$ and commit time $c_i$, with $b_i\le c_i$. For distinct non-seed transactions, $c_i\le b_j$ requires $i$ before $j$. Equal endpoints therefore count as ordered. Tied non-seed commits are invalid.
+
+\sub{2.1\quad An explicit reference graph}
+Write $G=(V,E)$ for the following specification before compression. Each edge $u\to v$ means $u$ must precede $v$. Ignore self-pairs. Let $w_0,\ldots,w_k$ denote the writers of one key in version order. The subscript gives position on that key, not a transaction ID.
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Kind} & \textbf{Constraint and its evidence}\\
+\midrule
+$\ww$ & $w_i\to w_{i+1}$ for each adjacent pair of writes.\\
+$\mathsf{wr}$ & $w_i\to r$ when $r$ reads the version installed by $w_i$.\\
+$\rw$ & $r\to w_j$ for every $j>i$ when $r$ reads from $w_i$.\\
+$\prw$ & $r\to w$ for each eligible row write that changes modeled membership relative to the rows returned to $r$.\\
+$\rt$ & $i\to j$ if the strict real-time rule above holds. Omit these edges in ordinary mode.\\
+\bottomrule
+\end{tabularx}
+
+\sub{2.2\quad The predicate boundary}
+A predicate read supplies a table, an expression and returned rows with unique identities. For a write to that table, the checker compares presence of the row in the returned set with membership computed from its supplied after-image. Deletion makes the row absent. If available times put the write at or before the reader's start, the checker skips it. A write by the reader itself is also excluded. Missing evidence can produce an unknown result, which yields a note and no edge. An equivalent point dependency on a column of the row suppresses duplicate predicate evidence.
+
+This rule is deliberately operational. A row absent from a supplied answer may have been filtered, omitted or never recorded. IsoTrace cannot distinguish those cases. It does not infer a complete database state or all predicate read dependencies.
+
+\sub{2.3\quad Decision and certificate}
+A pass means a permutation of $V$ satisfies every specified edge. A fail means a directed cycle exists. The equivalence follows from topological sorting. The implementation analyzes the graph without time separately so that a strict-only failure can be distinguished from an existing data cycle. A concrete witness takes priority over its descriptive label.
+
+Fixing the order matters. Suppose $A$ and $B$ write the same key and $R$ reads $A$. The supplied order $A,B$ forces $R$ before $B$. Under $B,A$, the same read could follow both. A failure under one order does not rule out all other version assignments.
+
+
+\newpage
+\sect{3}{Real time as a chain of prefixes}
+Sort the $n$ non-seed transactions by increasing commit time. In this section indices start at one. For transaction $j$, compute
+\[
+   p_j=\max\big(\{i<j:c_i\le b_j\}\cup\{0\}\big).
+\]
+Its real-time predecessors are exactly transactions $1$ through $p_j$. Restricting the search to $i<j$ prevents a zero-duration transaction from requiring itself. Binary search gives every prefix length in $O(n\log n)$ total time.
+
+\sub{3.1\quad Why transitive reduction can still be dense}
+For each target, scan its prefix backwards. Maintain the largest begin time of any predecessor already visited. If the current commit is at most that maximum, it precedes a visited predecessor, so it and every earlier commit already have a path to the target. Otherwise emit the edge. Any possible intermediate transaction must be in the prefix and have a later commit, so the scan has tested every possible intermediary.
+
+In a serial chain this emits $n-1$ edges. Now split $n=2m$ transactions into two concurrent groups and place every first-group commit before or at every second-group start. No within-group edge exists. Every cross-group edge is indispensable on the original vertices. IsoTrace stops the scan if it would emit more than $3n$ edges and discards that partial representation.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,font=\small\sffamily]
+\foreach \shift/\title in {0/Direct pairs,7.6/Shared prefix}{
+\begin{scope}[xshift=\shift cm]
+\node at (2.25,1.65){\title};
+\foreach \i in {1,...,4}{
+\node[circle,draw=ink,inner sep=2pt] (a\i) at (0,1.5-.6*\i){\scriptsize A\i};
+\node[circle,draw=ink,inner sep=2pt] (b\i) at (4.5,1.5-.6*\i){\scriptsize B\i};}
+\ifdim\shift pt=0pt
+\foreach \i in {1,...,4}{\foreach \j in {1,...,4}{\draw[->,muted,thin] (a\i) -- (b\j);}}
+\node at (2.25,-1.57){16 edges};
+\else
+\node[draw=accent,fill=wash,rounded corners=2pt] (p) at (2.25,0){$C_4$};
+\foreach \i in {1,...,4}{\draw[->,accent] (a\i) -- (p);\draw[->,accent] (p) -- (b\i);}
+\node at (2.25,-1.57){8 links};
+\fi
+\end{scope}}
+\end{tikzpicture}
+\end{center}
+\captn{Figure 2}{A checkpoint factors a complete bipartite order. Each path from an A transaction to a B transaction implies one original timing constraint. No two A transactions become ordered.}
+
+\sub{3.2\quad Construction and proof}
+For each distinct positive prefix length $k$, create a checkpoint $C_k$. Link consecutive checkpoints in increasing order. Connect each transaction $i$ to the first checkpoint whose length is at least $i$, if one exists. Connect $C_{p_j}$ to $j$ whenever $p_j>0$.
+
+\textbf{Lemma 1.} Paths with only checkpoint interiors encode exactly the primitive real-time relation. For $i\le p_j$, the first checkpoint covering $i$ exists and reaches $C_{p_j}$, hence $j$. Conversely, checkpoint indices only increase, so such a path requires $i\le p_j$. Replacing primitive edges with paths, or contracting those paths, therefore preserves reachability on real vertices even when arbitrary data edges are present.
+
+With $q$ checkpoints, at most $n$ entry links, $q-1$ chain links and $n$ exit links suffice. The checkpoint subgraph is acyclic. The $3n$ cutoff is a storage heuristic derived from this bound, not a measured universal optimum.
+
+\textbf{Irregular overlap.} Suppose the distinct nonempty prefixes have lengths 2 and 5. Transactions 1 and 2 enter $C_2$. Transactions 3 through 5 enter $C_5$, which also receives $C_2$. A target waiting on five commits takes a single incoming link from $C_5$. A target waiting on two takes its link from $C_2$, so it remains free to precede transactions 3 through 5 when data edges permit.
+
+\newpage
+\sect{4}{From compressed edges to real witnesses}
+\sub{4.1\quad Point reads inherit the writer chain}
+A read of version $w_i$ by transaction $r$ need only point to the first $w_j$ with $j>i$ and $w_j\ne r$, if such a writer exists. This is the familiar direct anti-dependency principle of serialization graphs [1]. An index maps each key and source transaction to its position in the chain. With at most one write per key per transaction, the lookup skips at most one self-write.
+
+\textbf{Lemma 2.} This rule preserves reachability. Every retained edge is an explicit constraint. For any omitted edge $r\to w_\ell$, the path $r\to w_j\to\cdots\to w_\ell$ uses the retained edge followed by adjacent $\ww$ edges. This proof also works if $r$ appears as a writer later on the path. A repeated vertex then gives a closed walk, which contains a cycle. The implementation checks for equivalent point conflicts using version ranks so that omitting an edge does not manufacture additional predicate evidence.
+
+\sub{4.2\quad Predicate evidence can be shared more narrowly}
+Consider committed, non-seed transactions consisting solely of one predicate read. Group them only if their begin times, tables, predicate expressions and returned rows agree under the implementation's serialized signature. Exclude zero-duration transactions. A missing begin is permitted only outside strict mode. Keep all vertices but retain predicate edges for just the first group member in version order.
+
+\textbf{Lemma 3.} Grouping preserves feasibility. Removing duplicate-reader edges cannot destroy a feasible order. For the converse, start with any valid order of the reduced graph projected onto real vertices. Replace the first occurrence of each group with the whole group, in commit order when present, skipping its later occurrences.
+
+A member has no incoming data edge because it writes nothing and makes no point read. Every member has the same incoming real-time predecessors, all before the first occurrence. Members cannot precede one another by time because they start together and have positive duration in strict mode. Moving later members earlier therefore violates no incoming constraint. All writers constrained by the representative follow the group's first occurrence. They remain after the entire group. Other outgoing time constraints remain satisfied. The argument applies simultaneously to all groups, including time constraints between groups, since each predecessor of one member precedes the first member.
+
+\textbf{Why reconstruction matters.} Suppose readers $A,B$ match and both must precede $W$. Keeping only $A\to W$ admits $A,W,B$ in the reduced graph. The returned order must be $A,B,W$. Unlike Lemmas 1 and 2, this transformation does not preserve every pairwise reachability fact.
+
+\sub{4.3\quad Composition}
+\textbf{Theorem.} For validated inputs under Section 2's rules, the compact graph is acyclic exactly when the reference constraints admit an order. Apply Lemma 3 to the explicit graph, then Lemmas 1 and 2 to the remaining constraints. Conversely, project a topological order onto real transactions before expanding groups. For rejection, contract each maximal checkpoint segment of a cycle to one timestamp-backed pair. Every other step is already an explicit edge. No cycle consists solely of checkpoints. This proves the certificate property without promising the same cycle, length or anomaly label.
+
+\sub{4.4\quad Checking a returned order}
+Given a candidate permutation, index each transaction by its rank. Compute the maximum rank over each prefix of commit order. For target $j$ with $p_j>0$, this maximum at $p_j$ must be smaller than the rank of $j$. The same idea checks a shared predicate edge by comparing its target rank to the maximum rank of the represented readers. These checks avoid expanding either Cartesian product.
+
+\newpage
+\sect{5}{Implementation and experimental design}
+\sub{5.1\quad The checker}
+IsoTrace uses a TypeScript core in the command line and browser. Validation resolves read sources, checks row identities and establishes version order. The analyzer constructs data edges before adding strict order. It uses an iterative Tarjan traversal [5] to identify strongly connected components, then an explicit depth-first stack to select one cycle per cyclic component. An acyclic graph yields a deterministic topological order using a priority queue. The workbench links a selected step to its operations. Reports retain the input, explicit edges, checkpoint descriptors and reader groups.
+
+Let $n$ be the number of non-seed transactions, $w$ and $r$ the point writes and reads, $g_t$ the predicate operations still requiring evaluation on table $t$, and $w_t$ its relational writes. Real-time construction takes $O(n\log n)$ time and $O(n)$ space, including the bounded direct attempt. Stored point links are $O(w+r)$. After table indexing, predicate work can still require $\sum_t g_t w_t$ candidate comparisons. Expression evaluation, row encoding and proof size add their own costs. SCC discovery is linear in graph size once adjacency is prepared. Sorting, validation and report construction are separate costs. There is no claim of linear end-to-end runtime.
+
+\sub{5.2\quad A controlled comparison}
+We measured revision \repo{src/bench/intervals.ts}{\code{557220d}} using Node.js 24.18.0 on one Apple M5 Pro with 48\,GiB of memory, macOS 27.0. Each variant runs in its own process, with a single timed call to \code{analyzeHistory}. The timer includes normalization, graph construction, verdict selection and witness generation. It excludes startup, module loading, history generation, result checks, JSON serialization and UI rendering. Peak resident set size (RSS) comes from the process high-water mark immediately after that call. It includes the runtime and input.
+
+The harness copies the same core into temporary directories and changes one choice per control. \emph{Direct} removes the edge budget, retaining the full real-time cover relation. \emph{All writes} continues the point-read scan after its first distinct successor. \emph{Separate} disables reader grouping. All other reductions remain enabled. These are within-engine ablations. Historical project revisions would confound these changes with unrelated work on graph traversal and indexing.
+
+\sub{5.3\quad Workload construction}
+For $n=2m$, transaction $i$ commits at $i$. The first $m$ transactions begin at zero, the rest at $m$. The seed is excluded from $n$. Each definition below specifies what changes within this common timing pattern.
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Case} & \textbf{Operations}\\
+\midrule
+Waves & Each transaction writes a unique key. The stale variant also has the first write a flag and the last read its initial value.\\
+Hot key & The first group reads one initial version. The second writes successive versions of that same key.\\
+Identical & The first group returns empty results for the same Boolean predicate. Each second-group insert matches it.\\
+Distinct & Reader $i$ asks for $\mathrm{id}>i$. The inserted IDs are $m+1,\ldots,2m$, so every predicate still matches every insert.\\
+\bottomrule
+\end{tabularx}
+
+For the real-time cases, we check that a passing permutation respects the maximum rank of every required prefix. For failing waves, we require both the timing edge from the first to the last transaction and the reverse point-read edge. These checks occur after the timer stops.
+
+\newpage
+\sect{6}{Where compact graphs pay off}
+Each of seven blocks runs 25 fresh processes, one for each workload, size and variant combination. The harness rotates the starting workload by one per block and reverses the order of paired variants in alternate blocks. All 175 calls completed. Table 1 reports medians and the second and sixth sorted times among seven runs. These descriptive quartiles show run-to-run spread, not confidence intervals.
+
+\begin{center}
+{\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr rr@{}}
+\toprule
+& & \multicolumn{2}{c}{\textbf{Analysis time, ms [Q1, Q3]}} & \multicolumn{2}{c}{\textbf{RSS, MiB}}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+\textbf{Workload} & $n$ & \textbf{Control} & \textbf{Compact} & \textbf{Ctrl.} & \textbf{Comp.}\\
+\midrule
+Waves &400&25.6 [25.3, 26.9]&6.4 [6.3, 6.7]&97&68\\
+&800&71.8 [71.2, 72.9]&8.3 [8.1, 8.4]&208&70\\
+&1,600&238.5 [237.2, 253.6]&10.6 [10.5, 10.6]&456&73\\
+Waves, stale &800&62.3 [60.9, 66.7]&7.8 [7.6, 7.8]&206&70\\
+Serial chain &12,000&36.9 [36.8, 37.1]&36.9 [36.7, 37.9]&119&118\\
+\midrule
+Hot key &400&53.8 [52.3, 60.8]&7.5 [7.4, 7.8]&136&69\\
+&800&189.7 [185.1, 193.2]&10.2 [10.1, 10.5]&312&72\\
+&1,600&771.2 [762.7, 801.5]&13.5 [13.3, 13.9]&717&76\\
+\midrule
+Identical &400&74.6 [73.5, 76.2]&7.4 [7.3, 7.6]&185&68\\
+&800&277.4 [276.3, 280.3]&9.8 [9.7, 10.0]&424&72\\
+Distinct &800&274.9 [267.5, 289.2]&271.8 [267.6, 275.0]&411&408\\
+\bottomrule
+\end{tabular*}}
+\end{center}
+\captn{Table 1}{Paired workloads. The first five rows use the direct control, the next three use all writes, and the last three use separate readers. The serial chain begins transaction $i$ at $i-1$ and writes independent keys.}
+
+\sub{6.1\quad Two controls explain the gains}
+A serial chain already has only 11,999 cover edges. Both variants take the direct path and their median times agree to the displayed precision. In contrast, the 1,600-transaction waves require 640,000 direct edges. The compact checker builds 1,600 links, reducing median time by about $22.5\times$. The failing waves still produce the two real transactions of Figure 1. The hot-key case isolates a second source of density: even after compressing time, emitting every point conflict costs about $57\times$ as much time as following the version chain at this size.
+
+\begin{center}
+\begin{tikzpicture}[x=0.031cm,y=0.65cm,font=\small\sffamily]
+\foreach \y/\name/\base/\opt in {1/Identical/277.4/9.8,0/Distinct/274.9/271.8}{
+\node[anchor=east] at (-5,\y){\name};
+\fill[muted!46] (0,\y+0.03) rectangle (\base,\y+0.33);
+\fill[accent] (0,\y-0.33) rectangle (\opt,\y-0.03);
+\node[right] at (\base,\y+0.18){\scriptsize\base};
+\node[right] at (\opt,\y-0.18){\scriptsize\opt};}
+\draw[muted] (0,-.44)--(0,1.45);
+\node[anchor=west,muted] at (337,1){Separate};
+\node[anchor=west,accent] at (337,0){Compact};
+\end{tikzpicture}
+\end{center}
+\captn{Figure 3}{Median milliseconds for 400 readers and 400 inserts, on a common linear scale. Both workloads return empty results and produce 160,000 logical conflicts. Only the first has repeated signatures.}
+
+The distinct control is an important negative result. Equivalent matches alone do not create sharing opportunities in this implementation. The two predicate families also use different operators, so their cross-family timing difference alone cannot isolate the cause. Disabling grouping within each family supplies that comparison.
+
+\newpage
+\sect{7}{Scale, independent checks and a counterexample}
+\sub{7.1\quad Fifty thousand transactions}
+Two groups of 25,000 imply 625 million cross-group pairs. At this size we ran the compact checker only. We counted the logical pairs analytically and checked the resulting order using maximum predecessor ranks. No experiment attempted to allocate 625 million explicit JavaScript edges.
+
+\begin{center}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Workload} & \textbf{Data edges} & \textbf{Time links} & \textbf{ms [Q1, Q3]} & \textbf{MiB}\\
+\midrule
+Waves &0&50,000&115.2 [113.1, 116.9]&240\\
+Hot key &75,000&50,000&203.8 [201.3, 223.3]&302\\
+Identical predicates &25,000&50,000&195.4 [189.4, 204.0]&311\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\captn{Table 2}{Seven independent processes per row. In the hot-key history, 25,000 edges of each of three kinds connect versions, sources and successors. All three histories pass.}
+
+\sub{7.2\quad A permutation oracle independent of the graph builder}
+We generated 2,400 histories with one seed and five committed transactions. $P$ reads a gate at version $T_0$, $A$ or $B$. Readers $R,S$ issue identical empty predicate reads. Writers $A,B$ install successive gate versions and each writes a distinct row. Two bits specify which rows become active. An optional feedback operation makes $B$ read an acknowledgement written by $P$. This last choice can force a cycle even with time disabled.
+
+Commit times for $P,R,S,A,B$ are $2,3,4,5,6$. The common reader start ranges from 0 through 3. $P$ starts at 0. The writer starts range over $\{0,2,3,4,5\}$ and $\{0,2,4,5,6\}$. Crossing these choices with three sources, four masks and feedback on or off gives $4\cdot5\cdot5\cdot3\cdot4\cdot2$ histories. We test both modes. For each decision a separate program constructs the required pairs from these parameters and filters all $5!=120$ permutations. The seed can always be placed first.
+
+\textbf{Result.} Of 2,400 histories, 930 admitted a strict order, 1,070 admitted only an ordinary order and 400 failed both checks. The checker agreed on every decision. The oracle also verified 2,930 returned orders and 1,870 closed cycles against the independently generated constraints. It checks endpoints and closure, not the completeness of anomaly labels. These small inputs exercise grouping and version reduction. The separate \repo{tests/realtime.test.ts}{interval tests} force the checkpoint path even on tiny graphs and compare reachability across 720 start-time schedules.
+
+\textbf{Why both failure classes occur.} If $P$ reads the version from $B$ and $B$ reads the acknowledgement, each depends on the other. There are $4\cdot5\cdot5\cdot4=400$ such histories. The 1,070 additional failures require timing constraints. For example, if $P$ reads $A$ and finishes before $A$ begins, provenance requires $A$ before $P$ while the clock requires $P$ before $A$.
+
+\sub{7.3\quad A passing graph can miss a local error}
+A separate boundary test seeds $x=0$. A transaction writes $x=1$, then reports reading $x=0$ from the seed. The current checker accepts even in strict mode. The source exists and the graph omits self-edges. Under read-your-writes semantics this execution is invalid. This concrete gap is outside the theorem: satisfying the inter-transaction constraints does not establish that every operation within one transaction was legal. A production-facing validator would need a local execution check before graph construction.
+
+\newpage
+\sect{8}{Relation to prior work and implications}
+\sub{8.1\quad Which facts does the checker have to discover?}
+Adya, Liskov and O'Neil [1] define isolation phenomena using dependencies and version order. IsoTrace adopts the direct-successor idea for point reads. Its predicate rule is a restricted, evidence-driven membership test. The proofs here address the representation of Section 2's constraints, rather than equivalence to the full dependency model in [1].
+
+Elle [2] uses carefully chosen objects and workloads to infer version information from client observations. Cobra [3] verifies black-box key-value histories using a constraint encoding, pruning and segmentation. Vbox [4] also addresses black-box checking, with support for predicate operations, timing information and a satisfiability formulation. These systems confront uncertainty about execution that an IsoTrace input resolves up front or omits.
+
+That distinction changes the experimental question. A direct timing comparison would charge other systems for discovering facts supplied to IsoTrace. Our controls instead ask what each representation costs when the observations, version order, language runtime and witness machinery are held fixed. The reported speedups apply only to those controls.
+
+\sub{8.2\quad Threats to validity}
+The histories concentrate on repeated structure. They do not measure its frequency in real applications. The exact reader signature can miss semantically equivalent predicates or rows serialized in different orders. Unknown row evidence can hide conflicts. Timestamps must share a meaningful clock. A single-machine, first-call experiment is sensitive to runtime compilation, garbage collection and scheduling. Seven observations cannot characterize tail latency. Report size and browser interaction require separate experiments.
+
+\textbf{Conclusion.} A compact graph is useful when a reader can still explain why two transactions must be ordered. Prefixes and version chains preserve paths. Shared readers require a constructive repair of the order. The distinct-threshold control points to a sharper next question: can a checker share the evaluation of different predicates while retaining enough row evidence to justify each reported conflict?
+
+\sub{References}
+{\small
+[1] A. Adya, B. Liskov and P. O'Neil. \href{https://doi.org/10.1109/ICDE.2000.839388}{Generalized isolation level definitions}. ICDE, 2000, pp. 67--78.
+
+[2] K. Kingsbury and P. Alvaro. \href{https://arxiv.org/abs/2003.10554}{Elle: Inferring isolation anomalies from experimental observations}. PVLDB, 2020. arXiv:2003.10554.
+
+[3] C. Tan, C. Zhao, S. Mu and M. Walfish. \href{https://www.usenix.org/conference/osdi20/presentation/tan}{Cobra: Making transactional key-value stores verifiably serializable}. OSDI, 2020.
+
+[4] W. Sun and Z. Zou. \href{https://arxiv.org/abs/2503.05163}{Vbox: Efficient black-box serializability verification}. Preprint, 2025. arXiv:2503.05163.
+
+[5] R. E. Tarjan. \href{https://doi.org/10.1137/0201010}{Depth-first search and linear graph algorithms}. SIAM Journal on Computing 1(2), 1972, pp. 146--160.
+}
+\sub{Reproduction}
+{\small From the root of the accompanying repository, use Node 24 and run \code{npm ci}, then \code{npm run check}. Run \code{node --import tsx paper/oracle.mjs} for Section 7 and \code{node paper/summarize.mjs} for the archived data. To repeat the 175 processes, run \code{node paper/evaluate.mjs > fresh.json}. Use the engine and benchmark trees identified in \code{paper/measurements.json}.}
 \end{document}

@@ -13,6 +13,7 @@
   &nbsp; · &nbsp; <a href="#run-locally">Quick start</a>
   &nbsp; · &nbsp; <a href="#benchmarks">Benchmarks</a>
   &nbsp; · &nbsp; <a href="paper/isotrace.pdf">Paper</a>
+  &nbsp; · &nbsp; <a href="#replication">Replication</a>
 </p>
 
 [![IsoTrace showing two opposing read-write dependencies between T1 and T2. Selecting an edge reveals the operations behind it.](assets/workbench.png)](https://taz33m.github.io/isotrace/)
@@ -158,8 +159,39 @@ The [depth benchmark](src/bench/depth.ts) checks a 12,000-edge cycle. The [stric
 
 </details>
 
+## Systems report
+
+[**IsoTrace — Compact witnesses for transaction histories with fixed version order**](paper/isotrace.pdf)
+
+When 800 transactions finish before another 800 start, a graph can express the timing constraint with **640,000 edges** or **one checkpoint and 1,600 links**. On this synthetic workload, the checkpoint reduced median analysis time from 238.5 ms to 10.6 ms. The paper explains why the reduction works and shows where similar savings disappear for distinct predicates.
+
+[LaTeX source](paper/isotrace.tex) · [Raw measurements](paper/measurements.json) · [Original paper](paper/original/isotrace.pdf)
+
+### Replication
+
+[**Download the replication package (ZIP)**](https://github.com/Taz33m/isotrace/raw/refs/heads/main/paper/IsoTrace-study.zip) or use a checkout of this repository. The package includes the analyzer, fixtures, package lockfile, experiment scripts and both papers.
+
+From the extracted project root with Node.js 24, run the independent checker and summarize the archived measurements.
+
+```sh
+npm ci
+node --import tsx paper/oracle.mjs
+node paper/summarize.mjs
+```
+
+The checker enumerates serial orders for 2,400 synthetic histories in two modes. All 4,800 decisions agreed. A separate example demonstrates the local read limitation below.
+
+To repeat the timing study, run all 25 configurations in seven blocks, each measurement in a fresh process. The largest control can use over 700 MiB.
+
+```sh
+node paper/evaluate.mjs > fresh.json
+node paper/summarize.mjs fresh.json
+```
+
+Build the PDF with `tectonic -o paper paper/isotrace.tex` using Tectonic 0.17.0.
+
 ## Scope
 
-IsoTrace checks the observations you supply. A passing history establishes that the modeled constraints admit a serial order. It cannot certify a database’s isolation guarantees or reconstruct unobserved rows, ranges or snapshots. The [original paper](paper/isotrace.pdf) describes the initial model and predates the compact graph benchmarks above.
+IsoTrace checks the observations you supply. A passing history establishes that the modeled constraints admit a serial order. It cannot certify a database’s isolation guarantees or reconstruct unobserved rows, ranges or snapshots. The checker can also miss local errors. For example, a transaction that reads the seed value after its own write can pass the inter-transaction checks.
 
 IsoTrace is [MIT licensed](LICENSE). The workbench includes [Canvas UI Grid](https://canvasui.dev/components/grid) under its [MIT + Commons Clause terms](public/canvas-ui-license.md).
