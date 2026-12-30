@@ -1,6 +1,6 @@
 import type { History, IsolationMode, JsonValue, PredicateExpression, PredicateOperator, PredicateReadOp, ReadOp, Transaction, TransactionStatus, TxOp, WriteMutation, WriteOp } from "./types";
 import { formatJsonValue } from "./format";
-import { evaluatePredicateTruth, formatPredicate, jsonEqual } from "./predicate";
+import { evaluatePredicateTruth, formatPredicate, jsonEqual, predicateRowIdentity } from "./predicate";
 
 const INITIAL_TRANSACTION_ID = "T0";
 
@@ -228,6 +228,7 @@ function validatePredicateRead(txId: string, op: PredicateReadOp, opIndex: numbe
   if (op.note !== undefined && typeof op.note !== "string") {
     throw new HistoryValidationError(`${txId} predicate-read at op ${opIndex} note must be a string`);
   }
+  const returnedIds = new Set<string>();
   for (const row of op.returnedRows) {
     if (!isRecord(row)) {
       throw new HistoryValidationError(`${txId} predicate-read ${op.table} returned row must be an object`);
@@ -235,6 +236,9 @@ function validatePredicateRead(txId: string, op: PredicateReadOp, opIndex: numbe
     if (!("id" in row) || !isJsonValue(row.id)) {
       throw new HistoryValidationError(`${txId} predicate-read ${op.table} returned row requires id`);
     }
+    const id = predicateRowIdentity(row.id);
+    if (returnedIds.has(id)) throw new HistoryValidationError(`${txId} predicate-read ${op.table} returned duplicate row id ${id}`);
+    returnedIds.add(id);
     for (const [field, value] of Object.entries(row)) {
       if (!isNonEmptyString(field) || !isJsonValue(value)) {
         throw new HistoryValidationError(`${txId} predicate-read ${op.table} row field ${field} must be a JSON value`);
