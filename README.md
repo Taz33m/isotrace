@@ -13,7 +13,6 @@
   &nbsp; · &nbsp; <a href="#run-locally">Quick start</a>
   &nbsp; · &nbsp; <a href="#benchmarks">Benchmarks</a>
   &nbsp; · &nbsp; <a href="paper/isotrace.pdf">Paper</a>
-  &nbsp; · &nbsp; <a href="https://youtu.be/C0MLM3jucMY">Video</a>
 </p>
 
 [![IsoTrace showing two opposing read-write dependencies between T1 and T2. Selecting an edge reveals the operations behind it.](assets/workbench.png)](https://taz33m.github.io/isotrace/)
