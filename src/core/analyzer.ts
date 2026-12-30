@@ -52,7 +52,7 @@ export function analyzeHistory(history: History, options: AnalyzeOptions = {}): 
   const analysisNotes: string[] = [];
   const edges = buildEdges(normalized.committed, versions, mode, analysisNotes);
   const cycles = findCycles(nodes.map((node) => node.id), edges);
-  const serialCycles = findCycles(nodes.map((node) => node.id), edges.filter((edge) => edge.kind !== "rt"));
+  const serialCycles = mode === "serializable" ? cycles : findCycles(nodes.map((node) => node.id), edges.filter((edge) => edge.kind !== "rt"));
   const orderWitness = buildOrderWitness(mode, nodes, edges, cycles);
   const kindCounts = countKinds(edges);
   const ignoredTransactions = normalized.ignored.map((tx) => tx.id);
@@ -404,11 +404,22 @@ function findCycles(nodeIds: string[], edges: DependencyEdge[]): CycleWitness[] 
   const components = tarjanScc({ nodes: nodeIds, edges });
   const cycles: CycleWitness[] = [];
 
+  const owner = new Map<string, string[]>();
+  const internal = new Map<string[], DependencyEdge[]>();
   for (const component of components) {
-    if (component.length === 1 && !edges.some((edge) => edge.from === component[0] && edge.to === component[0])) {
-      continue;
-    }
-    const cycleEdges = findCycleInComponent(component, edges);
+    for (const node of component) owner.set(node, component);
+  }
+  for (const edge of edges) {
+    const component = owner.get(edge.from);
+    if (!component || component !== owner.get(edge.to)) continue;
+    const bucket = internal.get(component) ?? [];
+    bucket.push(edge);
+    internal.set(component, bucket);
+  }
+  for (const component of components) {
+    const candidates = internal.get(component);
+    if (!candidates) continue;
+    const cycleEdges = findCycleInComponent(component, candidates);
     if (!cycleEdges) continue;
     const classification = classifyCycle(cycleEdges);
     const txs = cycleTransactions(cycleEdges);

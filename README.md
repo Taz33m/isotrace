@@ -1,51 +1,31 @@
 # IsoTrace
 
-<p align="center">
-  <img src="assets/isotrace-logo.png" alt="IsoTrace logo" width="120" />
-</p>
+**Can one serial order explain every read?** IsoTrace follows the dependencies in a transaction history and shows either a valid order or the operations that force a contradiction.
 
-<h1 align="center">IsoTrace</h1>
+[Try the 12,001-transaction example](https://taz33m.github.io/isotrace/#chain) · [Open the workbench](https://taz33m.github.io/isotrace/) · [Paper](paper/isotrace.pdf) · [Video](https://youtu.be/C0MLM3jucMY)
 
-<p align="center">
-  <strong>Dependency graph witnesses for transaction isolation failures.</strong>
-</p>
+T1 changes a gate from 0 to 1. Each transaction passes its output to the next. At the end of the chain, T12000 reads the gate.
 
-<p align="center">
-  <a href="https://youtu.be/C0MLM3jucMY">Demo Video</a> ·
-  <a href="paper/isotrace.pdf">Artifact Paper</a>
-</p>
+- **It reads 1 from T1.** The entire chain fits in serial order.
+- **It reads 0 from T0.** The read must come before T1’s write. The other 11,999 dependencies put it after T1. No order works.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
-  <img src="https://img.shields.io/badge/TypeScript-5.x-blue" alt="TypeScript 5.x" />
-  <img src="https://img.shields.io/badge/Vite-React-646CFF" alt="Vite React" />
-  <img src="https://img.shields.io/badge/tests-86%20passing-brightgreen" alt="86 passing tests" />
-  <img src="https://img.shields.io/badge/fixtures-7%20contracts-brightgreen" alt="7 fixture contracts" />
-  <a href="https://youtu.be/C0MLM3jucMY"><img src="https://img.shields.io/badge/demo-video-red" alt="Demo video" /></a>
-  <img src="https://img.shields.io/badge/claims-bounded-important" alt="Bounded claims" />
-</p>
+[![IsoTrace highlighting the read of gate from T0 and T1’s conflicting write](assets/chain.png)](https://taz33m.github.io/isotrace/#chain)
 
-<p align="center">
-  <a href="https://youtu.be/C0MLM3jucMY">
-    <img src="assets/isotrace-preview.png" alt="IsoTrace dependency cycle demo preview" width="780" />
-  </a>
-</p>
+Switch between the two reads, step through the cycle, or filter **All dependencies** by transaction ID, edge ID, key or kind. For your own history, paste JSON into **Custom History** and choose **Analyze JSON**. Analysis runs in your browser.
 
-<p align="center">
-  <a href="paper/isotrace.pdf">
-    <img src="assets/isotrace-paper-thumb.png" alt="IsoTrace artifact paper preview" width="360" />
-  </a>
-</p>
+## Where the checker broke
 
-IsoTrace is a bounded isolation-analysis workbench for explicit transaction histories. It turns point reads, writes, predicate reads, and realtime order into a dependency graph. If the graph contains a cycle, IsoTrace explains the isolation failure as a concrete witness: which transactions are implicated, which edges form the cycle, and which read/write or predicate facts produced those edges.
+Run `npm run bench:depth` after `npm ci`. All three synthetic histories contain 12,001 transactions. The benchmark measures analysis after generation and checks the result, including closure of the full cycle and the conflicting gate read.
 
-> A transaction can look valid in isolation while the full history has no legal serial order. IsoTrace makes that failure inspectable.
+| History | Dependencies | Before (`baf736a`) | After |
+|---|---:|---|---|
+| Current gate | 12,001 | Stack overflow | 12,001 transactions in order |
+| Stale gate | 12,002 | Stack overflow | 12,000 edges in one cycle |
+| Wide frontier | 1 | 843 ms | 17 ms |
 
-## Why This Matters
+Timings are individual local Node 24 runs. The graph walks now use explicit stacks. Component indexing avoids repeated edge scans, and a priority queue keeps the next eligible transaction in order.
 
-Transaction isolation failures are global shape problems. A local transaction can read a plausible state and make a plausible write, while the full history has no serial order that can explain every observed fact. Write skew, stale reads, and predicate-style phantom evidence are especially hard to inspect manually because the proof is spread across read provenance, write version order, predicate row membership, and realtime constraints.
-
-IsoTrace makes that proof concrete. The hard object is the dependency graph. Histories go in; `ww`, `wr`, `rw`, `prw`, and `rt` edges come out; cycles become semantic verdicts; proof edges remain linked to the exact facts that created them. The claims are intentionally bounded so the artifact stays auditable.
+**Scope.** These are sparse histories with explicit read sources and a supplied version order. Many writes to one key or strict realtime constraints can still produce quadratic edge counts. The checker evaluates the supplied history. It cannot establish a database’s isolation guarantee from one passing trace.
 
 ## Quick Start
 
@@ -146,7 +126,7 @@ All results below were produced by local commands in this checkout.
 
 | Proof surface | Verified result |
 |---|---|
-| Test suite | `10` test files, `86` tests passing via `npm run check` |
+| Test suite | Graph, analyzer, report and CLI contracts via `npm run check` |
 | Fixture contracts | `7` checked by `npm run artifacts:check` |
 | Examples | `3` portable examples checked |
 | JSON reports | Generated fixture reports and CLI JSON reports validate against schemas |

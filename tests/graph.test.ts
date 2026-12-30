@@ -29,3 +29,40 @@ describe("graph utilities", () => {
     expect(topologicalOrder(["A", "B"], edges)).toBeNull();
   });
 });
+
+it("agrees with independent transitive closure on seeded directed graphs", () => {
+  let seed = 37;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const nodes = Array.from("abcdefgh");
+  for (let trial = 0; trial < 120; trial++) {
+    const edges = nodes.flatMap((a) => nodes.filter(() => random() < (trial % 6) / 15).map((b) => edge(a, b, a + b)));
+    const paths = new Set(edges.map((e) => e.id));
+    for (const k of nodes)
+      for (const a of nodes)
+        for (const b of nodes) {
+          if (paths.has(a + k) && paths.has(k + b)) paths.add(a + b);
+        }
+    const components = tarjanScc({ nodes, edges });
+    expect(components.flat().sort()).toEqual(nodes);
+    for (const group of components) {
+      const a = group[0];
+      expect([...group].sort()).toEqual(nodes.filter((b) => a === b || (paths.has(a + b) && paths.has(b + a))));
+      const witness = findCycleInComponent(group, edges);
+      expect(!!witness).toBe(paths.has(a + a));
+      witness?.forEach((e, i) => {
+        expect(edges).toContain(e);
+        expect(e.to).toBe(witness[(i + 1) % witness.length].from);
+      });
+    }
+    const order = topologicalOrder(nodes, edges);
+    expect(order === null).toBe(nodes.some((a) => paths.has(a + a)));
+    if (order) {
+      const remaining = new Set(nodes);
+      for (const id of order) {
+        expect(id).toBe(nodes.find((a) => remaining.has(a) && !edges.some((e) => remaining.has(e.from) && e.to === a)));
+        remaining.delete(id);
+      }
+      expect(remaining.size).toBe(0);
+    }
+  }
+});

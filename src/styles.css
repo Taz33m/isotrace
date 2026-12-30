@@ -145,6 +145,7 @@ h1 {
 }
 
 .scenarioButton {
+  gap: 10px;
   align-items: center;
   background: #f8fafc;
   border: 1px solid #dbe3ed;
@@ -168,6 +169,7 @@ h1 {
 }
 
 .scenarioButton small {
+  white-space: nowrap;
   color: #64748b;
   font-weight: 700;
 }
@@ -960,4 +962,49 @@ h1 {
   .graphSvg {
     height: 330px;
   }
+}
+
+.reader {
+  align-self: start;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.readerControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.readerControls :is(button, input, select), .readerStats {
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid #cbd5e1;
+  padding: 8px 12px;
+  background: white;
+  border-radius: 5px;
+  max-width: 100%;
+}
+
+.readerControls button[aria-pressed=true] {
+  color: white;
+  background: #115e59;
+}
+
+.readerStats {
+  background: #f1f5f9;
+  font-weight: 650;
+}
+
+.reader input[type=range] {
+  width: 100%;
+  accent-color: #115e59;
+  margin: 12px 0;
+}
+
+.reader .historyTable {
+  margin-top: 16px;
+  overflow: auto;
 }

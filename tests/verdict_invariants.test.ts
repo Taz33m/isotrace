@@ -59,6 +59,11 @@ describe("verdict invariant families", () => {
     }
   });
 
+  it("describes the actual traversal even when IDs sort in reverse", () => {
+    const history = renameTransactions(genericDependencyCycleHistory(), { T1: "A", T2: "C", T3: "B" });
+    expect(analyzeHistory(history).verdict.explanation).toContain("A -> C -> B");
+  });
+
   it("keeps generic dependency-cycle proof shape canonical across transaction ID permutations", () => {
     const result = analyzeHistory(
       renameTransactions(genericDependencyCycleHistory(), {

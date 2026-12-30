@@ -4,7 +4,17 @@ import { analyzeHistory, edgeKindLabel } from "./core/analyzer";
 import { parseHistoryJson } from "./core/artifacts";
 import { formatJsonValue } from "./core/format";
 import { formatPredicate } from "./core/predicate";
-import type { AnalysisResult, DependencyEdge, EdgeKind, GraphNode, History, IsolationVerdict, PredicateProof, TxOp } from "./core/types";
+import type {
+  AnalysisResult,
+  DependencyEdge,
+  EdgeKind,
+  GraphNode,
+  History,
+  IsolationVerdict,
+  PredicateProof,
+  TxOp,
+} from "./core/types";
+import { sparseHistory } from "./bench/sparse";
 import { fixtureCatalog } from "./fixtures";
 
 const edgeColors: Record<EdgeKind, string> = {
@@ -16,25 +26,46 @@ const edgeColors: Record<EdgeKind, string> = {
 };
 
 export default function App() {
-  const [selectedSlug, setSelectedSlug] = useState(fixtureCatalog[0].slug);
+  const [selectedSlug, setSelectedSlug] = useState(location.hash === "#chain" ? "__chain__" : fixtureCatalog[0].slug);
+  const [sampleHistory, setSampleHistory] = useState<History | null>(() =>
+    selectedSlug === "__chain__" ? sparseHistory("stale") : null,
+  );
   const [customHistory, setCustomHistory] = useState<History | null>(null);
   const [customText, setCustomText] = useState(() => JSON.stringify(fixtureCatalog[0].history, null, 2));
   const [customError, setCustomError] = useState<string | null>(null);
   const selectedFixture = fixtureCatalog.find((entry) => entry.slug === selectedSlug) ?? fixtureCatalog[0];
   const selected =
-    selectedSlug === "__custom__" && customHistory
-      ? { slug: "__custom__", title: "Custom JSON", history: customHistory }
-      : selectedFixture;
+    selectedSlug === "__chain__" && sampleHistory
+      ? { slug: "__chain__", title: "One stale read", history: sampleHistory }
+      : selectedSlug === "__custom__" && customHistory
+        ? { slug: "__custom__", title: "Custom JSON", history: customHistory }
+        : selectedFixture;
   const [strictMode, setStrictMode] = useState(selected.history.mode === "strict-serializable");
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
 
-  useEffect(() => {
-    setStrictMode(selected.history.mode === "strict-serializable");
-  }, [selected.slug, selected.history.mode]);
-
-  const result = useMemo(() => analyzeHistory(selected.history, { strict: strictMode }), [selected.history, strictMode]);
+  const result = useMemo(
+    () =>
+      analyzeHistory({
+        ...selected.history,
+        mode: strictMode ? "strict-serializable" : "serializable",
+      }),
+    [selected.history, strictMode],
+  );
+  const large = selected.history.transactions.length > 16 || result.edges.length > 48;
+  const [revision, setRevision] = useState(0);
+  const sample = selectedSlug === "__chain__";
+  function loadChain(shape: "current" | "stale") {
+    const history = sparseHistory(shape);
+    setSampleHistory(history);
+    setSelectedSlug("__chain__");
+    setStrictMode(false);
+    setCustomError(null);
+  }
   const cycleEdgeIds = useMemo(() => new Set(result.cycles.flatMap((cycle) => cycle.edges.map((edge) => edge.id))), [result]);
-  const selectedEdge = useMemo(() => result.edges.find((edge) => edge.id === selectedEdgeId) ?? null, [result.edges, selectedEdgeId]);
+  const selectedEdge = useMemo(
+    () => result.edges.find((edge) => edge.id === selectedEdgeId) ?? null,
+    [result.edges, selectedEdgeId],
+  );
   const orderPositions = useMemo(() => orderPositionMap(result), [result]);
 
   useEffect(() => {
@@ -65,6 +96,14 @@ export default function App() {
             <GitBranch size={18} />
             <span>Scenarios</span>
           </div>
+          <button
+            className={sample ? "scenarioButton active" : "scenarioButton"}
+            type="button"
+            onClick={() => loadChain("stale")}
+          >
+            <span>One stale read</span>
+            <small>12,001 tx</small>
+          </button>
           {fixtureCatalog.map((entry) => (
             <button
               className={`scenarioButton ${entry.slug === selectedSlug ? "active" : ""}`}
@@ -72,6 +111,7 @@ export default function App() {
               key={entry.slug}
               onClick={() => {
                 setSelectedSlug(entry.slug);
+                setStrictMode(entry.history.mode === "strict-serializable");
                 setCustomError(null);
               }}
               type="button"
@@ -86,12 +126,13 @@ export default function App() {
               data-testid="scenario-custom"
               onClick={() => {
                 setSelectedSlug("__custom__");
+                setStrictMode(customHistory.mode === "strict-serializable");
                 setCustomError(null);
               }}
               type="button"
             >
               <span>Custom JSON</span>
-              <small>{expectedVerdict(customHistory)}</small>
+              <small>{customHistory.transactions.length} tx</small>
             </button>
           ) : null}
 
@@ -107,11 +148,26 @@ export default function App() {
               spellCheck={false}
               value={customText}
             />
-            {customError ? <div className="errorBox" data-testid="custom-history-error">{customError}</div> : null}
+            {customError ? (
+              <div className="errorBox" data-testid="custom-history-error">
+                {customError}
+              </div>
+            ) : null}
             <div className="importActions">
               <button
                 data-testid="analyze-custom-history"
-                onClick={() => analyzeCustomHistory(customText, setCustomHistory, setSelectedSlug, setStrictMode, setCustomError)}
+                onClick={() =>
+                  analyzeCustomHistory(
+                    customText,
+                    (history) => {
+                      setRevision((r) => r + 1);
+                      setCustomHistory(history);
+                    },
+                    setSelectedSlug,
+                    setStrictMode,
+                    setCustomError,
+                  )
+                }
                 type="button"
               >
                 Analyze JSON
@@ -134,7 +190,19 @@ export default function App() {
               <button className={!strictMode ? "selected" : ""} onClick={() => setStrictMode(false)} type="button">
                 Serializable
               </button>
-              <button className={strictMode ? "selected" : ""} onClick={() => setStrictMode(true)} type="button">
+              <button
+                className={strictMode ? "selected" : ""}
+                onClick={() => {
+                  try {
+                    analyzeHistory(selected.history, { strict: true });
+                    setStrictMode(true);
+                    setCustomError(null);
+                  } catch (error) {
+                    setCustomError(String(error));
+                  }
+                }}
+                type="button"
+              >
                 Strict
               </button>
             </div>
@@ -143,51 +211,75 @@ export default function App() {
           <div className="commandBox">
             <TerminalSquare size={17} />
             <code>
-              {selected.slug === "__custom__"
-                ? "browser custom JSON"
-                : `npm run analyze -- fixtures/${selected.slug}.json${strictMode ? " --strict" : ""}`}
+              {sample
+                ? "npm run bench:depth"
+                : selected.slug === "__custom__"
+                  ? "browser custom JSON"
+                  : `npm run analyze -- fixtures/${selected.slug}.json${strictMode ? " --strict" : ""}`}
             </code>
           </div>
         </aside>
 
-        <section className="mainGrid">
-          <Panel title="Isolation Diagnosis" icon={result.ok ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />} className="verdictPanel">
-            <VerdictPanel onSelectEdge={setSelectedEdgeId} selectedEdgeId={selectedEdgeId} verdict={result.verdict} />
-          </Panel>
+        {large ? (
+          <TraceReader
+            key={selectedSlug + strictMode + selected.history.name + revision}
+            result={result}
+            loadChain={loadChain}
+            sample={sample}
+          />
+        ) : (
+          <section className="mainGrid">
+            <Panel
+              title="Isolation Diagnosis"
+              icon={result.ok ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
+              className="verdictPanel"
+            >
+              <VerdictPanel onSelectEdge={setSelectedEdgeId} selectedEdgeId={selectedEdgeId} verdict={result.verdict} />
+            </Panel>
 
-          <Panel title={selected.history.name} icon={<Activity size={18} />} className="historyPanel">
-            <p className="scenarioDescription">{selected.history.description}</p>
-            <HistoryTable history={selected.history} orderPositions={orderPositions} selectedEdge={selectedEdge} />
-          </Panel>
+            <Panel title={selected.history.name} icon={<Activity size={18} />} className="historyPanel">
+              <p className="scenarioDescription">{selected.history.description}</p>
+              <HistoryTable history={selected.history} orderPositions={orderPositions} selectedEdge={selectedEdge} />
+            </Panel>
 
-          <Panel title="Dependency Graph" icon={<GitBranch size={18} />} className="graphPanel">
-            <GraphLegend />
-            <DependencyGraph
-              nodes={result.nodes}
-              edges={result.edges}
-              cycleEdgeIds={cycleEdgeIds}
-              orderPositions={orderPositions}
-              onSelectEdge={setSelectedEdgeId}
-              selectedEdgeId={selectedEdgeId}
-            />
-            <SelectedEdge edge={selectedEdge} />
-          </Panel>
+            <Panel title="Dependency Graph" icon={<GitBranch size={18} />} className="graphPanel">
+              <GraphLegend />
+              <DependencyGraph
+                nodes={result.nodes}
+                edges={result.edges}
+                cycleEdgeIds={cycleEdgeIds}
+                orderPositions={orderPositions}
+                onSelectEdge={setSelectedEdgeId}
+                selectedEdgeId={selectedEdgeId}
+              />
+              <SelectedEdge edge={selectedEdge} />
+            </Panel>
 
-          <Panel title="Cycle Witness" icon={result.ok ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />} className="proofPanel">
-            {result.validationNotes.length > 0 ? (
-              <div className="notesBox">
-                {result.validationNotes.map((note) => (
-                  <span key={note}>{note}</span>
-                ))}
-              </div>
-            ) : null}
-            <CycleProof onSelectEdge={setSelectedEdgeId} result={result} selectedEdgeId={selectedEdgeId} />
-          </Panel>
+            <Panel
+              title="Cycle Witness"
+              icon={result.ok ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
+              className="proofPanel"
+            >
+              {result.validationNotes.length > 0 ? (
+                <div className="notesBox">
+                  {result.validationNotes.map((note) => (
+                    <span key={note}>{note}</span>
+                  ))}
+                </div>
+              ) : null}
+              <CycleProof onSelectEdge={setSelectedEdgeId} result={result} selectedEdgeId={selectedEdgeId} />
+            </Panel>
 
-          <Panel title="Dependency Edges" icon={<Play size={18} />} className="edgesPanel">
-            <EdgeTable cycleEdgeIds={cycleEdgeIds} onSelectEdge={setSelectedEdgeId} result={result} selectedEdgeId={selectedEdgeId} />
-          </Panel>
-        </section>
+            <Panel title="Dependency Edges" icon={<Play size={18} />} className="edgesPanel">
+              <EdgeTable
+                cycleEdgeIds={cycleEdgeIds}
+                onSelectEdge={setSelectedEdgeId}
+                result={result}
+                selectedEdgeId={selectedEdgeId}
+              />
+            </Panel>
+          </section>
+        )}
       </section>
     </main>
   );
@@ -196,7 +288,7 @@ export default function App() {
 function expectedVerdict(history: History): string {
   try {
     const result = analyzeHistory(history);
-    return result.verdict.anomaly.label === "valid-serial-history" ? "passes" : result.verdict.anomaly.title;
+    return result.ok ? "passes" : "cycle";
   } catch {
     return `${history.transactions.length} tx`;
   }
@@ -295,7 +387,8 @@ function VerdictPanel({
                 <span>{proofEdge.targetFact}</span>
                 {proofEdge.predicateProof ? (
                   <span>
-                    {proofEdge.predicateProof.mutation}: before {formatMatch(proofEdge.predicateProof.before.matches)} / after {formatMatch(proofEdge.predicateProof.after.matches)}
+                    {proofEdge.predicateProof.mutation}: before {formatMatch(proofEdge.predicateProof.before.matches)} / after{" "}
+                    {formatMatch(proofEdge.predicateProof.after.matches)}
                   </span>
                 ) : null}
               </span>
@@ -359,7 +452,7 @@ function HistoryTable({
               </small>
             ) : null}
           </span>
-          <span>{typeof tx.begin === "number" ? `${tx.begin}-${tx.commit ?? "?"}` : tx.commit ?? "initial"}</span>
+          <span>{typeof tx.begin === "number" ? `${tx.begin}-${tx.commit ?? "?"}` : (tx.commit ?? "initial")}</span>
           <span className="opsList">
             {tx.ops.map((op, index) => {
               const role = operationEdgeRole(tx.id, op, selectedEdge);
@@ -410,7 +503,8 @@ function operationEdgeRole(txId: string, op: TxOp, edge: DependencyEdge | null):
   }
   if (edge.kind === "prw") {
     if (txId === edge.from && op.type === "predicate-read" && op.table === edge.table) return "edgeSourceOp";
-    if (txId === edge.to && op.type === "write" && op.table === edge.table && rowIdsEqual(op.rowId, edge.rowId)) return "edgeTargetOp";
+    if (txId === edge.to && op.type === "write" && op.table === edge.table && rowIdsEqual(op.rowId, edge.rowId))
+      return "edgeTargetOp";
   }
   return null;
 }
@@ -474,7 +568,11 @@ function DependencyGraph({
               stroke={isCycle ? "#dc2626" : edgeColors[edge.kind]}
               tabIndex={0}
             />
-            <text className={`edgeLabel ${isCycle ? "cycleText" : ""} ${isSelected ? "selectedText" : ""}`} x={curve.labelX} y={curve.labelY}>
+            <text
+              className={`edgeLabel ${isCycle ? "cycleText" : ""} ${isSelected ? "selectedText" : ""}`}
+              x={curve.labelX}
+              y={curve.labelY}
+            >
               {edge.kind}
             </text>
           </g>
@@ -517,7 +615,9 @@ function SelectedEdge({ edge }: { edge: DependencyEdge | null }) {
   return (
     <div className="selectedEdge" data-testid="selected-edge">
       <span className={`edgeKind ${edge.kind}`}>{edge.kind}</span>
-      <code>{edge.id}: {edge.from} -&gt; {edge.to}</code>
+      <code>
+        {edge.id}: {edge.from} -&gt; {edge.to}
+      </code>
       <span>{edge.reason}</span>
       {edge.predicateProof ? <PredicateProofBlock proof={edge.predicateProof} /> : null}
     </div>
@@ -528,10 +628,18 @@ function PredicateProofBlock({ proof }: { proof: PredicateProof }) {
   return (
     <div className="predicateProofBlock">
       <strong>Predicate row evidence</strong>
-      <span>Predicate: <code>{formatPredicate(proof.predicate)}</code></span>
-      <span>Mutation: <code>{proof.mutation}</code></span>
-      <span>Before: source={proof.before.source}; matches={String(proof.before.matches)}; row={formatProofRow(proof.before.row)}</span>
-      <span>After: source={proof.after.source}; matches={String(proof.after.matches)}; row={formatProofRow(proof.after.row)}</span>
+      <span>
+        Predicate: <code>{formatPredicate(proof.predicate)}</code>
+      </span>
+      <span>
+        Mutation: <code>{proof.mutation}</code>
+      </span>
+      <span>
+        Before: source={proof.before.source}; matches={String(proof.before.matches)}; row={formatProofRow(proof.before.row)}
+      </span>
+      <span>
+        After: source={proof.after.source}; matches={String(proof.after.matches)}; row={formatProofRow(proof.after.row)}
+      </span>
       <small>{proof.explanation}</small>
     </div>
   );
@@ -583,7 +691,13 @@ function layoutNodes(nodes: GraphNode[]): Map<string, { x: number; y: number }> 
   return positions;
 }
 
-function curvePath(x1: number, y1: number, x2: number, y2: number, index: number): { path: string; labelX: number; labelY: number } {
+function curvePath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  index: number,
+): { path: string; labelX: number; labelY: number } {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const midX = x1 + dx / 2;
@@ -612,7 +726,10 @@ function CycleProof({
     return (
       <div className="proofEmpty">
         <CheckCircle2 size={26} />
-        <p>No dependency cycle was found under {result.mode}. The graph still includes dependency edges so the absence of a cycle is inspectable.</p>
+        <p>
+          No dependency cycle was found under {result.mode}. The graph still includes dependency edges so the absence of a cycle
+          is inspectable.
+        </p>
         {result.orderWitness ? (
           <div className="orderWitness" data-testid="order-witness">
             <span>Order witness</span>
@@ -645,12 +762,15 @@ function CycleProof({
                   onClick={() => onSelectEdge(edge.id)}
                   type="button"
                 >
-                  <code>{edge.id}: {edge.from} -&gt; {edge.to}</code>
+                  <code>
+                    {edge.id}: {edge.from} -&gt; {edge.to}
+                  </code>
                 </button>
                 <span>{edge.reason}</span>
                 {edge.predicateProof ? (
                   <small className="cycleProofMeta">
-                    {edge.predicateProof.mutation}: before {formatMatch(edge.predicateProof.before.matches)} / after {formatMatch(edge.predicateProof.after.matches)}
+                    {edge.predicateProof.mutation}: before {formatMatch(edge.predicateProof.before.matches)} / after{" "}
+                    {formatMatch(edge.predicateProof.after.matches)}
                   </small>
                 ) : null}
               </li>
@@ -695,9 +815,159 @@ function EdgeTable({
           <span className={`edgeKind ${edge.kind}`}>{edge.kind}</span>
           <span>{edge.from}</span>
           <span>{edge.to}</span>
-          <span>{edgeKindLabel(edge.kind)}: {edge.reason}</span>
+          <span>
+            {edgeKindLabel(edge.kind)}: {edge.reason}
+          </span>
         </button>
       ))}
     </div>
+  );
+}
+
+function TraceReader({
+  result,
+  loadChain,
+  sample,
+}: {
+  result: AnalysisResult;
+  loadChain: (shape: "current" | "stale") => void;
+  sample: boolean;
+}) {
+  const { history, edges, cycles, orderWitness } = result;
+  const [view, setView] = useState(cycles.length ? "cycle" : "order");
+  const [cycleIndex, setCycleIndex] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState("");
+  const cycle = cycles[cycleIndex];
+  const order = orderWitness?.transactions ?? [];
+  const byId = useMemo(() => new Map(history.transactions.map((tx) => [tx.id, tx])), [history]);
+  const positions = useMemo(() => orderPositionMap(result), [result]);
+  const matches = useMemo(
+    () => edges.filter((e) => !query || [e.from, e.to, e.key, e.kind, e.id].includes(query.trim())),
+    [edges, query],
+  );
+  const list = view === "cycle" ? cycle.edges : matches;
+  const count = view === "order" ? order.length : list.length;
+  const edge = view === "order" ? null : (list[offset] ?? null);
+  const ids = edge ? [edge.from, edge.to] : view === "order" ? order.slice(offset, offset + 8) : [];
+  const transactions = ids.flatMap((id) => byId.get(id) ?? []);
+  function changeView(next: string) {
+    setView(next);
+    setOffset(0);
+  }
+  return (
+    <section className="panel reader">
+      <h2>{sample ? "One stale read" : history.name}</h2>
+      {sample && (
+        <>
+          <p>
+            T1 changes gate from 0 to 1. Each transaction reads the previous one’s output. Which version of gate does T12000 see?
+          </p>
+          <div className="readerControls">
+            <button aria-pressed={history.name === "stale"} onClick={() => loadChain("stale")}>
+              0 · Original from T0
+            </button>
+            <button aria-pressed={history.name === "current"} onClick={() => loadChain("current")}>
+              1 · Updated by T1
+            </button>
+          </div>
+          <p>
+            {result.ok
+              ? "T1 can precede T12000. The order below satisfies every dependency."
+              : "Reading 0 puts T12000 before T1. The other 11,999 links require T1 to come first."}
+          </p>
+        </>
+      )}
+      <div className="readerStats">
+        {result.nodes.length.toLocaleString("en-US")} committed · {edges.length.toLocaleString("en-US")} dependencies ·{" "}
+        {cycles.length} {cycles.length === 1 ? "cycle witness" : "cycle witnesses"}
+      </div>
+      <div className="readerControls">
+        {cycle && (
+          <button aria-pressed={view === "cycle"} onClick={() => changeView("cycle")}>
+            Cycle walk
+          </button>
+        )}
+        {orderWitness && (
+          <button aria-pressed={view === "order"} onClick={() => changeView("order")}>
+            Serial order
+          </button>
+        )}
+        <button aria-pressed={view === "edges"} onClick={() => changeView("edges")}>
+          All dependencies
+        </button>
+        {view === "edges" && (
+          <input
+            aria-label="Filter dependencies"
+            placeholder="Exact ID, key or kind"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOffset(0);
+            }}
+          />
+        )}
+        {view === "cycle" && cycles.length > 1 && (
+          <select
+            aria-label="Witness"
+            value={cycleIndex}
+            onChange={(e) => {
+              setCycleIndex(Number(e.target.value));
+              setOffset(0);
+            }}
+          >
+            {cycles.map((c, i) => (
+              <option key={c.id} value={i}>
+                {c.id} · {c.edges.length} edges
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {count === 0 ? (
+        <p>No matches</p>
+      ) : (
+        <>
+          <div className="readerControls">
+            <button disabled={!offset && view !== "cycle"} onClick={() => setOffset((offset + count - 1) % count)}>
+              ← Previous
+            </button>
+            <span aria-live="polite">
+              {offset + 1} / {count}
+            </span>
+            <button disabled={offset === count - 1 && view !== "cycle"} onClick={() => setOffset((offset + 1) % count)}>
+              Next →
+            </button>
+            {view === "cycle" && list.some((e) => e.kind === "rw" || e.kind === "prw") && (
+              <button
+                onClick={() => {
+                  const next = list.findIndex((e, i) => i > offset && (e.kind === "rw" || e.kind === "prw"));
+                  setOffset(next < 0 ? list.findIndex((e) => e.kind === "rw" || e.kind === "prw") : next);
+                }}
+              >
+                Jump to anti-dependency
+              </button>
+            )}
+          </div>
+          <input
+            aria-label="Position"
+            type="range"
+            min={0}
+            max={count - 1}
+            value={offset}
+            onChange={(e) => setOffset(Number(e.target.value))}
+          />
+          {edge && <SelectedEdge edge={edge} />}
+          <HistoryTable history={{ ...history, transactions }} orderPositions={positions} selectedEdge={edge} />
+        </>
+      )}
+      <p>{result.verdict.explanation}</p>
+      <details>
+        <summary>Scope and validation notes</summary>
+        {[...result.verdict.limitations, ...result.validationNotes].map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+      </details>
+    </section>
   );
 }

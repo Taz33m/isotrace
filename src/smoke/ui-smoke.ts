@@ -16,7 +16,7 @@ async function main(): Promise<void> {
     await runBrowserSmoke();
     console.log("smoke:ui browser checks passed");
   } catch (error) {
-    if (error instanceof BrowserUnavailableError) {
+    if (error instanceof BrowserUnavailableError && !process.env.CI) {
       console.warn(`smoke:ui browser checks skipped: ${error.message}`);
       console.warn("smoke:ui CLI proof fallback passed");
       return;
@@ -326,6 +326,18 @@ async function verifyWorkbench(page: Page, url: string): Promise<void> {
   await page.getByTestId("selected-edge").filter({ hasText: "Predicate row evidence" }).waitFor({ state: "visible" });
   await page.getByTestId("selected-edge").filter({ hasText: "Before: source=returnedRows; matches=true" }).waitFor({ state: "visible" });
   await page.getByTestId("selected-edge").filter({ hasText: "After: source=delete; matches=false; row=null" }).waitFor({ state: "visible" });
+
+  await page.getByRole("button", { name: /One stale read/ }).click();
+  await page.getByTestId("selected-edge").filter({ hasText: "T12000 -> T1" }).waitFor();
+  await page.getByRole("button", { name: "Next →" }).click();
+  await page.getByTestId("selected-edge").filter({ hasText: "T1 -> T2" }).waitFor();
+  await page.getByRole("button", { name: "Jump to anti-dependency" }).click();
+  await page.getByTestId("selected-edge").filter({ hasText: "T12000 -> T1" }).waitFor();
+  await page.getByRole("button", { name: /Updated by T1/ }).click();
+  await page.getByRole("button", { name: "Serial order" }).waitFor();
+  await page.getByRole("button", { name: "All dependencies" }).click();
+  await page.getByLabel("Filter dependencies").fill("missing-key");
+  await page.getByText("No matches", { exact: true }).waitFor();
 
   const validHistory = {
     name: "ui_smoke_custom",

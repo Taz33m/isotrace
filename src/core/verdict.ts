@@ -102,7 +102,9 @@ function dependencyCycleVerdict(cycle: CycleWitness, mode: IsolationMode): Isola
     implicatedTransactions: txs,
     evidence,
     summary: "Not serializable: dependency cycle.",
-    explanation: `No serial order can satisfy the dependency sequence ${txs.join(" -> ")}.`,
+    explanation: evidence.proofEdges.length > 12
+      ? `No serial order can satisfy all ${evidence.proofEdges.length} edges in the cycle.`
+      : `No serial order can satisfy the dependency sequence ${evidence.proofEdges.map(edge => edge.sourceTransaction).join(" -> ")}.`,
     inspectFirst: `Inspect ${cycle.id} and its edge sequence ${evidence.edgeIds.join(", ")}.`,
     limitations: baseLimitations(mode),
   };
@@ -246,21 +248,18 @@ function stableCycleSignature(cycle: CycleWitness): string {
 
 function stableCycleEdgeSequence(cycle: CycleWitness): CycleWitness["edges"] {
   if (cycle.edges.length <= 1) return cycle.edges.slice();
+  // A simple witness visits each source once. Its smallest edge uniquely
+  // identifies the canonical rotation without constructing every rotation.
   let bestIndex = 0;
-  for (let index = 1; index < cycle.edges.length; index += 1) {
-    const current = rotatedEdgeSignature(cycle.edges, index);
-    const best = rotatedEdgeSignature(cycle.edges, bestIndex);
-    if (current < best) bestIndex = index;
+  let best = edgeStableKey(cycle.edges[0]);
+  for (let index = 1; index < cycle.edges.length; index++) {
+    const key = edgeStableKey(cycle.edges[index]);
+    if (key < best) {
+      bestIndex = index;
+      best = key;
+    }
   }
   return cycle.edges.slice(bestIndex).concat(cycle.edges.slice(0, bestIndex));
-}
-
-function rotatedEdgeSignature(edges: CycleWitness["edges"], startIndex: number): string {
-  return edges
-    .slice(startIndex)
-    .concat(edges.slice(0, startIndex))
-    .map(edgeStableKey)
-    .join("\u0000");
 }
 
 function edgeStableKey(edge: CycleWitness["edges"][number]): string {
