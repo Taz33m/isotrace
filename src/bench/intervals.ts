@@ -33,3 +33,15 @@ export function hotHistory(size: number): History {
   }
   return { ...history, name: "Shared key" };
 }
+
+export function predicateHistory(size: number): History {
+  const history = intervalHistory("waves", size);
+  for (const [i, tx] of history.transactions.entries()) {
+    if (i === 0) continue;
+    tx.ops =
+      i <= size / 2
+        ? [{ type: "predicate-read", table: "items", predicate: { column: "active", op: "=", value: true }, returnedRows: [] }]
+        : [{ type: "write", key: "items/" + i + "/active", value: true, table: "items", rowId: i, fields: { active: true } }];
+  }
+  return { ...history, name: "Shared predicate" };
+}

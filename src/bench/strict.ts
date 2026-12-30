@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { analyzeHistory } from "../core/analyzer";
-import { hotHistory, intervalHistory } from "./intervals";
+import { predicateHistory, hotHistory, intervalHistory } from "./intervals";
 
 // Run one 1,600-transaction case in a fresh process for peak RSS.
 const single = process.argv[2];
@@ -66,21 +66,30 @@ if (single) console.log("Peak process RSS", Math.round(process.resourceUsage().m
 // Distinct rows share no version chain. Preserve every row-level proof.
 if (!single) {
   console.log("predicate / non-seed transactions / prw edges / analysis time");
-  for (const size of [100, 200, 400]) {
-    const history = intervalHistory("waves", size);
-    for (const [i, tx] of history.transactions.entries()) {
-      if (i === 0) continue;
-      tx.ops =
-        i <= size / 2
-          ? [{ type: "predicate-read", table: "items", predicate: { column: "active", op: "=", value: true }, returnedRows: [] }]
-          : [{ type: "write", key: "items/" + i + "/active", value: true, table: "items", rowId: i, fields: { active: true } }];
-    }
+  for (const size of [100, 200, 400, 12000, 50000]) {
+    const history = predicateHistory(size);
     const start = performance.now();
     const result = analyzeHistory(history);
     console.log("predicate", size, result.kindCounts.prw, Math.round(performance.now() - start), "ms");
     assert.equal(result.kindCounts.prw, size / 2);
-    assert.equal(result.predicateGroups?.[0].length,size/2);
+    assert.equal(result.predicateGroups?.[0].length, size / 2);
     assert.ok(result.edges.every((e) => e.kind !== "prw" || e.predicateProof));
+    assert.ok(result.ok);
+  }
+}
+
+if (!single) {
+  // Different thresholds all match, but must keep their own evidence.
+  for (const size of [100, 200, 400]) {
+    const history = predicateHistory(size);
+    for (const [i, tx] of history.transactions.entries()) {
+      const op = tx.ops[0];
+      if (op.type === "predicate-read") op.predicate = { column: "id", op: ">", value: i };
+    }
+    const start = performance.now();
+    const result = analyzeHistory(history);
+    console.log("distinct", size, result.kindCounts.prw, Math.round(performance.now() - start), "ms");
+    assert.equal(result.kindCounts.prw, (size * size) / 4);
     assert.ok(result.ok);
   }
 }
