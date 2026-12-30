@@ -85,3 +85,11 @@ it("requires explicit opt-in for large local histories", () => {
     rmSync(dir, {recursive:true,force:true});
   }
 });
+
+it("keeps the violation exit code in bounded summary output", () => {
+  const run = runCli(["fixtures/write_skew_doctors.json", "--summary", "--fail-on-violation"]);
+  expect(run.status).toBe(2);
+  expect(run.stdout).toContain("cycle witnesses=1");
+  expect(run.stdout.length).toBeLessThan(400);
+  expect(runCli(["fixtures/write_skew_doctors.json","--summary","--json"]).status).toBe(1);
+});

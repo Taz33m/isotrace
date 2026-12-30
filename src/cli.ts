@@ -21,6 +21,7 @@ interface CliArgs {
   validate: boolean;
   sqlTrace: boolean;
   large?: boolean;
+  summary?: boolean;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -29,7 +30,7 @@ function parseArgs(argv: string[]): CliArgs {
     printHelp();
     process.exit(0);
   }
-  const allowedFlags = new Set(["--strict", "--json", "--fail-on-violation", "--validate", "--fixtures", "--sql-trace", "--large"]);
+  const allowedFlags = new Set(["--strict", "--json", "--fail-on-violation", "--validate", "--fixtures", "--sql-trace", "--large", "--summary"]);
   const positional: string[] = [];
   for (const arg of args) {
     if (arg.startsWith("-")) {
@@ -59,11 +60,15 @@ function parseArgs(argv: string[]): CliArgs {
     };
   }
 
+  if (args.includes("--summary") && (args.includes("--json") || args.includes("--validate"))) {
+    throw new HistoryValidationError("--summary cannot be combined with --json or --validate");
+  }
   if (positional.length !== 1) {
     throw new HistoryValidationError(`expected exactly one history file, got ${positional.length}`);
   }
   return {
     command: "analyze",
+    summary: args.includes("--summary"),
     large: args.includes("--large"),
     file: positional[0] ?? "",
     strict: args.includes("--strict"),
@@ -94,6 +99,7 @@ Notes:
   --fixtures lists the checked-in demo histories, expected verdict contracts, and reproduction commands.
   --validate checks schema shape and IsoTrace semantic constraints without running analysis.
   --sql-trace imports constrained SQL trace syntax before analysis.
+  --summary prints the verdict and graph counts without listing all transactions.
   --large permits trusted local files up to 32 MiB instead of 512 KiB. Dense graphs can require much more memory.
   --json prints the full input history in the analysis result.
 `);
@@ -128,7 +134,13 @@ function main(): void {
     }
 
     const result = analyzeHistory(history, { strict: args.strict });
-    if (args.json) {
+    if (args.summary) {
+      console.log(result.verdict.summary);
+      console.log(`${result.nodes.length} committed, ${result.ignoredTransactions.length} ignored, ${result.edges.length} explicit edges, cycle witnesses=${result.cycles.length}`);
+      if (result.realtime) console.log(`${result.realtime.pairs} realtime pairs via ${result.realtime.links} links`);
+      if (result.predicateGroups) console.log(`${result.predicateGroups.length} shared predicate groups`);
+      if (result.validationNotes.length) console.log(`${result.validationNotes.length} notes available in the full report`);
+    } else if (args.json) {
       console.log(
         JSON.stringify(
           makeAnalysisReport({
