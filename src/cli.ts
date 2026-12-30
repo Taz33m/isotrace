@@ -20,6 +20,7 @@ interface CliArgs {
   failOnViolation: boolean;
   validate: boolean;
   sqlTrace: boolean;
+  large?: boolean;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -28,7 +29,7 @@ function parseArgs(argv: string[]): CliArgs {
     printHelp();
     process.exit(0);
   }
-  const allowedFlags = new Set(["--strict", "--json", "--fail-on-violation", "--validate", "--fixtures", "--sql-trace"]);
+  const allowedFlags = new Set(["--strict", "--json", "--fail-on-violation", "--validate", "--fixtures", "--sql-trace", "--large"]);
   const positional: string[] = [];
   for (const arg of args) {
     if (arg.startsWith("-")) {
@@ -63,6 +64,7 @@ function parseArgs(argv: string[]): CliArgs {
   }
   return {
     command: "analyze",
+    large: args.includes("--large"),
     file: positional[0] ?? "",
     strict: args.includes("--strict"),
     json: args.includes("--json"),
@@ -92,6 +94,7 @@ Notes:
   --fixtures lists the checked-in demo histories, expected verdict contracts, and reproduction commands.
   --validate checks schema shape and IsoTrace semantic constraints without running analysis.
   --sql-trace imports constrained SQL trace syntax before analysis.
+  --large permits trusted local files up to 32 MiB instead of 512 KiB. Dense graphs can require much more memory.
   --json prints the full input history in the analysis result.
 `);
 }
@@ -109,8 +112,9 @@ function main(): void {
     if (!stats.isFile()) {
       throw new HistoryValidationError(`${file} is not a file`);
     }
-    if (stats.size > MAX_HISTORY_BYTES) {
-      throw new HistoryValidationError(`${file} is ${stats.size} bytes; max supported history size is ${MAX_HISTORY_BYTES} bytes`);
+    const limit = args.large ? 32 * 1024 * 1024 : MAX_HISTORY_BYTES;
+    if (stats.size > limit) {
+      throw new HistoryValidationError(`${file} is ${stats.size} bytes; max supported history size is ${limit} bytes${args.large ? "" : ". Use --large for trusted inputs up to 32 MiB"}`);
     }
 
     const inputBytes = readFileSync(filePath);

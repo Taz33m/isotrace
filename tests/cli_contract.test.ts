@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { predicateHistory } from "../src/bench/intervals";
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { validateAnalysisReportArtifact } from "../src/core/artifacts";
@@ -67,3 +71,17 @@ function runCli(args: string[]): CliRun {
     stderr: result.stderr,
   };
 }
+
+it("requires explicit opt-in for large local histories", () => {
+  const dir = mkdtempSync(join(tmpdir(), "iso-"));
+  try {
+    const file = join(dir, "large.json");
+    writeFileSync(file, JSON.stringify(predicateHistory(6000)));
+    expect(runCli([file]).stderr).toContain("--large");
+    const run = runCli([file, "--large"]);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("prw=3000");
+  } finally {
+    rmSync(dir, {recursive:true,force:true});
+  }
+});
