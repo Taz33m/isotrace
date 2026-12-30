@@ -78,7 +78,8 @@ if (!single) {
     const start = performance.now();
     const result = analyzeHistory(history);
     console.log("predicate", size, result.kindCounts.prw, Math.round(performance.now() - start), "ms");
-    assert.equal(result.kindCounts.prw, (size * size) / 4);
+    assert.equal(result.kindCounts.prw, size / 2);
+    assert.equal(result.predicateGroups?.[0].length,size/2);
     assert.ok(result.edges.every((e) => e.kind !== "prw" || e.predicateProof));
     assert.ok(result.ok);
   }

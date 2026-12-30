@@ -1,3 +1,4 @@
+import { expandReaderOrder, predicateCohorts } from "./cohorts";
 import { addRealtime, projectCycle, type Timeline } from "./realtime";
 import type {
   AnalysisResult,
@@ -51,7 +52,10 @@ export function analyzeHistory(history: History, options: AnalyzeOptions = {}): 
   const nodes = buildNodes(normalized.committed);
   const versions = buildVersionIndex(normalized.committed, normalized.order);
   const analysisNotes: string[] = [];
-  const edges = buildEdges(normalized.committed, versions, analysisNotes);
+  const groups = predicateCohorts(normalized.committed);
+  const shared = new Set(groups.flatMap(group => group.slice(1)));
+  const edges = buildEdges(normalized.committed, versions, analysisNotes, shared);
+  if (groups.length) analysisNotes.push(`${shared.size} predicate readers reuse the first reader’s proof in each predicateGroups entry. Counts include stored edges only.`);
   const ids = nodes.map((node) => node.id);
   const dataCount = edges.length;
   const serialCycles = findCycles(ids, edges);
@@ -63,6 +67,10 @@ export function analyzeHistory(history: History, options: AnalyzeOptions = {}): 
     : findCycles(graphIds, graphEdges, timeline ? (path) => projectCycle(path, timeline, normalized.txById, edges) : undefined);
   edges.sort(compareEdges);
   const orderWitness = buildOrderWitness(mode, graphIds, graphEdges, cycles, timeline);
+  if (orderWitness && groups.length) {
+    orderWitness.transactions = expandReaderOrder(orderWitness.transactions, groups);
+    orderWitness.summary += " Includes every reader sharing predicate evidence.";
+  }
   const kindCounts = countKinds(edges);
   const ignoredTransactions = normalized.ignored.map((tx) => tx.id);
   const verdict = buildIsolationVerdict({
@@ -74,6 +82,7 @@ export function analyzeHistory(history: History, options: AnalyzeOptions = {}): 
 
   return {
     history,
+    ...(groups.length ? {predicateGroups:groups} : {}),
     ...(timeline && { realtime: timeline.index }),
     mode,
     ok: cycles.length === 0,
@@ -138,7 +147,7 @@ function buildVersionIndex(transactions: Transaction[], order: Map<string, numbe
   return versions;
 }
 
-function buildEdges(transactions: Transaction[], versions: Map<string, VersionWrite[]>, analysisNotes: string[]): DependencyEdge[] {
+function buildEdges(transactions: Transaction[], versions: Map<string, VersionWrite[]>, analysisNotes: string[], shared: Set<string>): DependencyEdge[] {
   const seen = new Set<string>();
   const edges: DependencyEdge[] = [];
   const seenNotes = new Set<string>();
@@ -185,7 +194,7 @@ function buildEdges(transactions: Transaction[], versions: Map<string, VersionWr
     }
   }
   if (reduced) addNote("Point reads link to the next distinct writer. Follow write-write edges on the same key for later versions. Counts include explicit edges only.");
-  addPredicateReadDependencies(transactions, ranks, add, addNote);
+  addPredicateReadDependencies(transactions, ranks, add, addNote, shared);
 
   return edges;
 }
@@ -239,6 +248,7 @@ function addPredicateReadDependencies(
   ranks: Map<string, Map<string, number>>,
   add: (edge: Omit<DependencyEdge, "id">) => void,
   addNote: (note: string) => void,
+  shared: Set<string>,
 ): void {
   type Candidate = { writer: Transaction; write: WriteOp & { table: string; rowId: JsonValue } };
   const tables = new Map<string, Candidate[]>();
@@ -251,6 +261,7 @@ function addPredicateReadDependencies(
     }
   }
   for (const reader of transactions) {
+    if (shared.has(reader.id)) continue;
     for (const op of reader.ops) {
       if (op.type !== "predicate-read") continue;
       const rows = new Map(op.returnedRows.map(row => [predicateRowIdentity(row.id), row]));

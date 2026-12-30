@@ -211,6 +211,7 @@ export interface RealtimeIndex {
 
 export interface AnalysisResult {
   realtime?: RealtimeIndex;
+  predicateGroups?: string[][];
   history: History;
   mode: IsolationMode;
   ok: boolean;
