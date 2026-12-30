@@ -60,7 +60,14 @@ export function predicateRowId(row: PredicateReadRow): JsonValue {
 }
 
 export function predicateRowIdentity(value: JsonValue): string {
-  return formatJsonValue(value);
+  // JSON object order is irrelevant to identity, just as in jsonEqual.
+  if (Array.isArray(value)) return "[" + value.map(predicateRowIdentity).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + predicateRowIdentity(value[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
 }
 
 function compareOrdered(left: number | string, op: PredicateOperator, right: number | string): boolean {
